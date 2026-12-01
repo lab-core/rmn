@@ -6,7 +6,7 @@
 
 # the enums rendered from rmn_common.status; the host mount of ng/src hides
 # this copy under docker-compose, where the committed file is used instead
-FROM python:3.13-alpine AS contracts
+FROM python:3.15-alpine AS contracts
 COPY common/rmn_common /rmn_common
 RUN python -m rmn_common.typescript /contracts/rmn-contracts.ts
 
