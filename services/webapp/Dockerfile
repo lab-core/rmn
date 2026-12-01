@@ -7,7 +7,7 @@
 # source shipped in this same commit, so the image can never carry a stale
 # generated file (the committed copy in ng/src/app/generated serves ng serve,
 # ng test and the IDE; the CI checks it is up to date).
-FROM python:3.13-alpine AS contracts
+FROM python:3.15-alpine AS contracts
 COPY common/rmn_common /rmn_common
 RUN python -m rmn_common.typescript /contracts/rmn-contracts.ts
 
