@@ -2,11 +2,12 @@
 
 Un **template** dit à rmn où se trouvent, sur une page, les cases du matricule et les cases de notes. Il se crée une seule fois par modèle de page et se réutilise d'un examen à l'autre.
 
-Chaque compte reçoit deux templates d'exemple :
+Chaque compte reçoit trois templates d'exemple :
 
 | Template | Pour | Zones |
 |----------|------|-------|
 | Example: Page de couverture | la page de garde par défaut | Identification + Questions |
+| Example: Cahier de réponses | la couverture du cahier de réponses de Polytechnique | Identification + Questions |
 | Example: Page intérieure | les pages suivantes, cases « Matricule » en haut à droite | Identification |
 
 Si vous utilisez ces pages, passez directement à l'[étape 4](04-fichiers-moodle.md).
