@@ -136,7 +136,7 @@ input[type=text]:focus {
     outline: none;
     border-color: var(--panel-accent);
     background-color: #ffffff;
-    box-shadow: 0 0 0 3px rgb(109 8 177 / 15%);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--rmn-primary) 15%, transparent);
 }
 
 input[type=text]:read-only {
@@ -295,7 +295,7 @@ input[type=text]:read-only {
 
 .confirmation-button:not(:disabled):hover {
     filter: brightness(1.1);
-    box-shadow: 0 4px 12px rgb(109 8 177 / 35%);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--rmn-primary) 35%, transparent);
 }
 
 .read-only-note {

@@ -14,7 +14,7 @@
     width: 100%;
     height: 10%;
     /* the bar of the shared look: white, a soft shadow, the entries in the
-       text colour and the primary purple on hover */
+       text colour and the primary blue on hover */
     background: #ffffff;
     border-bottom: 1px solid var(--rmn-border);
     box-shadow: 0 2px 8px rgb(0 0 0 / 8%);

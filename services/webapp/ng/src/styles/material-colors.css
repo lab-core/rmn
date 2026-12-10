@@ -1,7 +1,7 @@
 /* The Material colours in the palette of the template editor: every
    declaration of the prebuilt indigo-pink theme that uses its primary
    (indigo, #3f51b5) or its accent (pink, #ff4081), with the same selector,
-   given --rmn-primary (purple) and --rmn-secondary (blue) instead.
+   given --rmn-primary (blue) and --rmn-secondary (a deeper blue) instead.
    Generated from @angular/material/prebuilt-themes/indigo-pink.css; imported
    by styles.css, which angular.json loads after the theme. */
 

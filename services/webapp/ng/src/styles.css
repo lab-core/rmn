@@ -12,7 +12,7 @@ html, body { height: 100%; }
    shadows. On html, after the prebuilt Material theme, so that its own
    tokens (the shape of the buttons and dialogs) follow. */
 html {
-  --rmn-primary: #6d08b1;
+  --rmn-primary: #2e59e9;
   --rmn-secondary: #007cbb;
   --rmn-success: #00a35a;
   --rmn-danger: #d32f2f;
