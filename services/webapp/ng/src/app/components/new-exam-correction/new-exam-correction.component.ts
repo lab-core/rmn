@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { UserService } from 'src/app/services/user.service';
 import { TasksService } from 'src/app/services/tasks.service';
 import { SERVER_URL } from 'src/app/utils';
+import { failureMessage } from 'src/app/http-error';
 import { NotificationService } from 'src/app/services/notification.service';
 import { FormBuilder, Validators } from '@angular/forms';
 import { MatSelectChange } from '@angular/material/select';
@@ -620,6 +621,16 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
     return new File([emptyZipBytes], `${this.taskName || 'copies'}.zip`, { type: 'application/zip' });
   }
 
+  /** The name of the template `id`; throws, with the reason for the user,
+   *  when it is not in the list any more (deleted in another tab). */
+  private templateName(id: string): string {
+    const template = this.templates.find(t => t['template_id'] == id);
+    if (!template) {
+      throw new Error("le template choisi n'existe plus, veuillez en choisir un autre.");
+    }
+    return template['template_name'];
+  }
+
   async createTask() {
     if (this.checkDisabled()) {
       this.notifyService.showError("Assurez-vous de complêter toutes les étapes!", "ERREUR");
@@ -637,11 +648,11 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
           // without any exam to correct.
           this.copies = this.createEmptyZipFile();
         }
-        const front_template_name = this.templates.find(template => template['template_id'] == this.selectedFrontTemplate)['template_name'];
+        const front_template_name = this.templateName(this.selectedFrontTemplate);
         const laterPages = this.selectedRegularTemplate !== NO_LATER_PAGES_TEMPLATE;
         const regular_template_id = laterPages ? this.selectedRegularTemplate : '';
         const regular_template_name = laterPages
-          ? this.templates.find(template => template['template_id'] == this.selectedRegularTemplate)['template_name']
+          ? this.templateName(this.selectedRegularTemplate)
           : '';
         if (!this.correct) {
           this.nPagesPerQuestion.clear();
@@ -680,7 +691,8 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
         // clear the spinner and inform the user instead of hanging behind the overlay
         console.error(error);
         this.uploading = false;
-        this.notifyService.showError("Échec de la création de la tâche.", "ERREUR");
+        // the reason: the server's when it gave one, else the HTTP status
+        this.notifyService.showError(failureMessage("Échec de la création de la tâche", error), "ERREUR");
       }
     }
   }

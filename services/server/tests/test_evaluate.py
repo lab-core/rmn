@@ -176,11 +176,13 @@ def test_unreadable_csv_leaves_no_orphan_job(client, user_factory, login, app_mo
         "n_pages_per_question": json.dumps([["Q1", 1]]),
         "n_max_points_per_question": json.dumps([["Q1", 5]]),
         "bonus_enabled_map": json.dumps([["Q1", False]]),
-        "notes_csv_file": (io.BytesIO(b""), "notes.csv"),  # empty: pandas raises
+        "notes_csv_file": (io.BytesIO(b""), "notes.csv"),  # empty
         "zip_file": (io.BytesIO(b"PK\x05\x06" + b"\x00" * 18), "copies.zip"),
     }
     resp = client.post("/jobs/evaluate", data=data, content_type="multipart/form-data")
-    assert resp.status_code == 500
+    # refused before the job is inserted, with the reason
+    assert resp.status_code == 400
+    assert "est vide" in resp.get_json(force=True)["response"]
     assert app_module_fixture.mongo["RMN"]["eval_jobs"].count_documents({}) == 0
 
 
@@ -375,7 +377,7 @@ def test_without_a_source_both_files_are_still_required(client, user_factory, lo
     }
     resp = client.post("/jobs/evaluate", data=data, content_type="multipart/form-data")
     assert resp.status_code == 400
-    assert "notes_csv_file" in resp.get_json(force=True)["response"]
+    assert "liste de classe" in resp.get_json(force=True)["response"]
 
 
 # ------------------------------------------- a task shared by someone else --
