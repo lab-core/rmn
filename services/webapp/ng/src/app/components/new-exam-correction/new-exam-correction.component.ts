@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { UserService } from 'src/app/services/user.service';
 import { TasksService } from 'src/app/services/tasks.service';
-import { templateQuestionCount } from 'src/app/services/template.service';
+import { templateNQuestions } from 'src/app/services/template.service';
 import { SERVER_URL } from 'src/app/utils';
 import { failureMessage } from 'src/app/http-error';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -64,7 +64,7 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   frontTemplateRendering = false;
   /** The cover template has no number of questions: its render was lost, it
    *  is counted again once it is confirmed in the template editor. */
-  frontTemplateCountUnknown = false;
+  nQuestionsUnknown = false;
   /** How often the templates are fetched again while the cover template is
    *  being rendered (a render takes a few seconds once an executor is up). */
   renderPollMs = 3000;
@@ -208,7 +208,7 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
       const template = this.templates.find(t => t['template_id'] === event.value);
       this.selectedFrontTemplateName = template["template_name"];
       // the previous template's state is not this one's
-      this.frontTemplateCountUnknown = false;
+      this.nQuestionsUnknown = false;
       if (this.waitForRender(template)) {
         return;  // the questions come once the template is rendered
       }
@@ -219,8 +219,8 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   /** Take the questions of the picked cover `template`. One never counted
    *  has none to offer: the form says why instead of asking for a zone. */
   private takeTemplateQuestions(template: object): void {
-    const n = templateQuestionCount(template['n_questions']);
-    this.frontTemplateCountUnknown = n === null;
+    const n = templateNQuestions(template['n_questions']);
+    this.nQuestionsUnknown = n === null;
     this.nQuestions = n ?? 0;
     this.updateQuestionsCount();
   }
@@ -242,7 +242,7 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
     const template = this.templates?.find(t => t['template_id'] === this.selectedFrontTemplate);
     if (!template) {
       // gone: the start says so, not an earlier template's unknown count
-      this.frontTemplateCountUnknown = false;
+      this.nQuestionsUnknown = false;
       this.waitForRender(null);
       return;
     }
@@ -250,12 +250,12 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
     if (this.waitForRender(template)) {
       return;
     }
-    const n = templateQuestionCount(template['n_questions']);
+    const n = templateNQuestions(template['n_questions']);
     if (n === null) {
       // a template never rendered has no count: the draft's questions stay,
       // and only a draft without any says why there is none
-      this.frontTemplateCountUnknown = !(this.nQuestions > 0);
-      if (this.frontTemplateCountUnknown && this.nQuestions !== 0) {
+      this.nQuestionsUnknown = !(this.nQuestions > 0);
+      if (this.nQuestionsUnknown && this.nQuestions !== 0) {
         this.nQuestions = 0;
         this.updateQuestionsCount();
         this.updateTotals();
@@ -263,7 +263,7 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
       }
       return;
     }
-    this.frontTemplateCountUnknown = false;
+    this.nQuestionsUnknown = false;
     if (n !== this.nQuestions) {
       this.nQuestions = n;
       this.updateQuestionsCount();
@@ -273,7 +273,7 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   }
 
   /** Why a cover template without a count offers no questions, and the fix. */
-  countUnknownMessage(): string {
+  nQuestionsUnknownMessage(): string {
     return `Le nombre de questions du template ${this.selectedFrontTemplateName} est inconnu : `
       + "ouvrez-le dans l'éditeur de templates et confirmez-le pour le calculer.";
   }
@@ -765,8 +765,8 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
         "ERREUR");
     } else if (!this.matriculeIsRead()) {
       this.notifyService.showError(this.noIdZoneMessage, "ERREUR");
-    } else if (this.correct && this.frontTemplateCountUnknown) {
-      this.notifyService.showError(this.countUnknownMessage(), "ERREUR");
+    } else if (this.correct && this.nQuestionsUnknown) {
+      this.notifyService.showError(this.nQuestionsUnknownMessage(), "ERREUR");
     } else if (this.correct && !(this.nQuestions > 0)) {
       // no questions zone on the cover: no grade table to read or write in
       this.notifyService.showError(

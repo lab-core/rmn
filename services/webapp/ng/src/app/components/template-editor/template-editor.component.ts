@@ -77,7 +77,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
   private onTemplateRendered: SocketHandler;
 
   /** The number of questions as shown: a dash while it is unknown. */
-  get questionsLabel(): string {
+  get nQuestionsLabel(): string {
     return this.nQuestions === null ? '—' : String(this.nQuestions);
   }
 
