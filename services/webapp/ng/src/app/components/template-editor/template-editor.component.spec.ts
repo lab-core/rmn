@@ -129,6 +129,40 @@ describe('TemplateEditorComponent', () => {
     expect(eraser.mouseDown).toHaveBeenCalledWith(event);
   });
 
+  it('only the pointer that started the gesture draws, a second finger is ignored', () => {
+    create();
+    spyOn(rectangles, 'mouseDown');
+    spyOn(rectangles, 'mouseMove');
+    spyOn(rectangles, 'mouseUp');
+    const pointer = (type: string, pointerId: number, isPrimary: boolean) =>
+      new PointerEvent(type, { pointerId, isPrimary });
+
+    component.mouseDown(pointer('pointerdown', 1, true));
+    component.mouseDown(pointer('pointerdown', 2, false));
+    component.mouseMove(pointer('pointermove', 2, false));
+    component.mouseUp(pointer('pointerup', 2, false));
+    expect(rectangles.mouseDown).toHaveBeenCalledTimes(1);
+    expect(rectangles.mouseMove).not.toHaveBeenCalled();
+    expect(rectangles.mouseUp).not.toHaveBeenCalled();
+
+    component.mouseMove(pointer('pointermove', 1, true));
+    component.mouseUp(pointer('pointerup', 1, true));
+    expect(rectangles.mouseMove).toHaveBeenCalledTimes(1);
+    expect(rectangles.mouseUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('a redraw asked for during a drag waits for its end', () => {
+    create();
+    spyOn(rectangles, 'mouseDown');
+    spyOn(rectangles, 'mouseUp');
+    spyOn(rectangles, 'initExistingRects');
+    component.mouseDown(new PointerEvent('pointerdown', { pointerId: 1, isPrimary: true }));
+    component.redrawZones();
+    expect(rectangles.initExistingRects).not.toHaveBeenCalled();
+    component.mouseUp(new PointerEvent('pointerup', { pointerId: 1, isPrimary: true }));
+    expect(rectangles.initExistingRects).toHaveBeenCalledTimes(1);
+  });
+
   it('confirm refuses an empty name', () => {
     create();
     component.templateName = '   ';

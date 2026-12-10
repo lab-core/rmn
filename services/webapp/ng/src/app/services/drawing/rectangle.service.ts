@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { clamp, styleZone, svgPoint } from './drawing-utils';
+import { MIN_ZONE_SIZE, clamp, styleZone, svgPoint } from './drawing-utils';
 
 /** A zone in percent of the page; null coordinates when it is not drawn. */
 export interface ZoneCoords {
@@ -9,7 +9,11 @@ export interface ZoneCoords {
   y2: number | null;
 }
 
-const noZone = (): ZoneCoords => ({ x1: null, x2: null, y1: null, y2: null });
+/** No zone drawn. */
+export const noZone = (): ZoneCoords => ({ x1: null, x2: null, y1: null, y2: null });
+
+/** Whether `coords` hold a zone. */
+export const isZone = (coords: ZoneCoords | null): boolean => coords != null && coords.x1 != null;
 
 /** The rectangle tool of the template editor: draws the identification and
  *  the questions zones, and keeps both in percent of the page. */
@@ -75,21 +79,28 @@ export class RectangleService {
       return;
     }
     const id = identification ? 'identification' : 'questions';
+    const p = this.inside(svgPoint(event, this.svgContainer));
+    const width = Math.abs(p.x - this.previous_mousex);
+    const height = Math.abs(p.y - this.previous_mousey);
     if (!this.svgRect.isConnected) {
+      // a tap moving a pixel or two (a pen, a finger) is not a drawing: the
+      // zone in place is kept until the new one has a usable size
+      if (width < MIN_ZONE_SIZE || height < MIN_ZONE_SIZE) {
+        return;
+      }
       // the drag starts: the previous zone of this kind goes
       document.getElementById(id)?.remove();
       styleZone(this.svgRect, id);
       this.svgRect.setAttribute('cursor', 'crosshair');
       this.svgContainer.appendChild(this.svgRect);
     }
-    const p = this.inside(svgPoint(event, this.svgContainer));
     this.current_mousex = p.x;
     this.current_mousey = p.y;
     // any direction: the corner pressed first is not always the top left one
     this.svgRect.setAttribute('x', Math.min(this.previous_mousex, p.x).toString());
     this.svgRect.setAttribute('y', Math.min(this.previous_mousey, p.y).toString());
-    this.svgRect.setAttribute('width', Math.abs(p.x - this.previous_mousex).toString());
-    this.svgRect.setAttribute('height', Math.abs(p.y - this.previous_mousey).toString());
+    this.svgRect.setAttribute('width', width.toString());
+    this.svgRect.setAttribute('height', height.toString());
   }
 
   mouseUp(event: MouseEvent, identification: boolean): void {
@@ -118,17 +129,25 @@ export class RectangleService {
     };
   }
 
-  /** Whether the current drag produced a visible box. */
+  /** Whether the current drag produced a zone: it is on the page once it
+   *  reached the smallest size; shrunk below it since, it is given that size
+   *  back (within the page) rather than lost with the zone it replaced. */
   private drewSomething(): boolean {
     if (!this.svgRect || !this.svgRect.isConnected) {
       return false;
     }
-    const drawn = Number(this.svgRect.getAttribute('width')) > 0
-      && Number(this.svgRect.getAttribute('height')) > 0;
-    if (!drawn) {
-      this.svgRect.remove();
-    }
-    return drawn;
+    const pageWidth = this.svgContainer.clientWidth || Infinity;
+    const pageHeight = this.svgContainer.clientHeight || Infinity;
+    const grow = (start: string, size: string, page: number) => {
+      if (Number(this.svgRect.getAttribute(size)) < MIN_ZONE_SIZE) {
+        const from = clamp(Number(this.svgRect.getAttribute(start)), 0, Math.max(page - MIN_ZONE_SIZE, 0));
+        this.svgRect.setAttribute(start, from.toString());
+        this.svgRect.setAttribute(size, MIN_ZONE_SIZE.toString());
+      }
+    };
+    grow('x', 'width', pageWidth);
+    grow('y', 'height', pageHeight);
+    return true;
   }
 
   /** Keep the drawn box, in percent of the page. */
@@ -149,15 +168,18 @@ export class RectangleService {
       ['questions', this.getQuestionsRectCoords()],
     ];
     for (const [id, coords] of zones) {
-      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      if (coords != null) {
-        const w = svgContainer.clientWidth;
-        const h = svgContainer.clientHeight;
-        rect.setAttribute('x', (coords.x1 / 100 * w).toString());
-        rect.setAttribute('y', (coords.y1 / 100 * h).toString());
-        rect.setAttribute('width', ((coords.x2 - coords.x1) / 100 * w).toString());
-        rect.setAttribute('height', ((coords.y2 - coords.y1) / 100 * h).toString());
+      // a zone not drawn (erased, or a template without it) has no box: an
+      // empty one got handles at the corner of the page
+      if (!isZone(coords)) {
+        continue;
       }
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      const w = svgContainer.clientWidth;
+      const h = svgContainer.clientHeight;
+      rect.setAttribute('x', (coords.x1 / 100 * w).toString());
+      rect.setAttribute('y', (coords.y1 / 100 * h).toString());
+      rect.setAttribute('width', ((coords.x2 - coords.x1) / 100 * w).toString());
+      rect.setAttribute('height', ((coords.y2 - coords.y1) / 100 * h).toString());
       styleZone(rect, id);
       svgContainer.appendChild(rect);
     }

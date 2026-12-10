@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { MIN_ZONE_SIZE, ZONE_COLORS, clamp, svgPoint } from './drawing-utils';
+import { MIN_ZONE_SIZE, clamp, svgPoint, zoneColor } from './drawing-utils';
 import { RectangleService, toPercent } from './rectangle.service';
 
 /** The sides each handle moves. The four in the middle of the sides keep
@@ -108,7 +108,7 @@ export class SelectionService {
       const svgCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       svgCircle.setAttribute('id', `${type}-${name}`);
       svgCircle.setAttribute('r', '6');
-      svgCircle.setAttribute('stroke', ZONE_COLORS[type] ?? '#000000');
+      svgCircle.setAttribute('stroke', zoneColor(type));
       svgCircle.setAttribute('stroke-width', '2');
       svgCircle.setAttribute('fill', '#ffffff');
       svgCircle.setAttribute('cursor', handle.cursor);
@@ -130,10 +130,25 @@ export class SelectionService {
     let [x1, y1, x2, y2] = [b.x, b.y, b.x + b.width, b.y + b.height];
     const width = this.svgContainer.clientWidth || Infinity;
     const height = this.svgContainer.clientHeight || Infinity;
-    if (handle.top) y1 = clamp(p.y, 0, y2 - MIN_ZONE_SIZE);
-    if (handle.bottom) y2 = clamp(p.y, y1 + MIN_ZONE_SIZE, height);
-    if (handle.left) x1 = clamp(p.x, 0, x2 - MIN_ZONE_SIZE);
-    if (handle.right) x2 = clamp(p.x, x1 + MIN_ZONE_SIZE, width);
+    // the side held follows the pointer within the page, at the smallest
+    // size from the other side; near the page's edge the other side gives
+    // way, so the zone never leaves the page
+    if (handle.top) {
+      y1 = clamp(p.y, 0, Math.max(y2 - MIN_ZONE_SIZE, 0));
+      y2 = Math.max(y2, Math.min(y1 + MIN_ZONE_SIZE, height));
+    }
+    if (handle.bottom) {
+      y2 = clamp(p.y, Math.min(y1 + MIN_ZONE_SIZE, height), height);
+      y1 = Math.min(y1, Math.max(y2 - MIN_ZONE_SIZE, 0));
+    }
+    if (handle.left) {
+      x1 = clamp(p.x, 0, Math.max(x2 - MIN_ZONE_SIZE, 0));
+      x2 = Math.max(x2, Math.min(x1 + MIN_ZONE_SIZE, width));
+    }
+    if (handle.right) {
+      x2 = clamp(p.x, Math.min(x1 + MIN_ZONE_SIZE, width), width);
+      x1 = Math.min(x1, Math.max(x2 - MIN_ZONE_SIZE, 0));
+    }
     this.setBox(this.selectedRect, { x: x1, y: y1, width: x2 - x1, height: y2 - y1 });
     this.updatedRectCoords();
   }

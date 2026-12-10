@@ -3,11 +3,21 @@
 /** The smallest side of a zone, in pixels: smaller is not a usable box. */
 export const MIN_ZONE_SIZE = 18;
 
-/** The colour of each kind of zone (the same in the side panel). */
-export const ZONE_COLORS: Record<string, string> = {
+/** The colour of each kind of zone when the page defines none. */
+const DEFAULT_ZONE_COLORS: Record<string, string> = {
   identification: '#006eff',
   questions: '#1eff00',
 };
+
+/** The colour of a kind of zone: the --zone-<kind> custom property of the
+ *  page (styles.css), which the side panel's swatches use as well, so the
+ *  two cannot drift apart. */
+export function zoneColor(kind: string): string {
+  const value = typeof getComputedStyle === 'function'
+    ? getComputedStyle(document.documentElement).getPropertyValue(`--zone-${kind}`).trim()
+    : '';
+  return value || DEFAULT_ZONE_COLORS[kind] || '#000000';
+}
 
 /** A point in the coordinates of the drawing surface.
  *
@@ -31,7 +41,7 @@ export function clamp(value: number, min: number, max: number): number {
 /** Paint a zone: its outline and a light tint of its colour, so it reads as
  *  an area and can be grabbed anywhere inside. */
 export function styleZone(rect: Element, id: string): void {
-  const color = ZONE_COLORS[id] ?? '#000000';
+  const color = zoneColor(id);
   rect.setAttribute('id', id);
   rect.setAttribute('stroke', color);
   rect.setAttribute('stroke-width', '3');

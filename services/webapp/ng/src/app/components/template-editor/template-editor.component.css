@@ -1,9 +1,5 @@
-/* the colours of the zones: the same as their strokes on the page
-   (RectangleService) */
+/* the shared look (styles.css), the zone colours included */
 :host {
-    --zone-identification: #006eff;
-    --zone-questions: #1eff00;
-    /* the shared look (styles.css) */
     --panel-text: var(--rmn-text);
     --panel-muted: var(--rmn-muted);
     --panel-border: var(--rmn-border);
@@ -53,11 +49,14 @@
 }
 
 .template-container {
-    /* the width follows from the page's proportions (aspect-ratio, set when
-       it is loaded): a letter page until then */
-    height: 90%;
+    /* the page at its proportions (--page-ratio, width / height, set when it
+       is loaded; a letter page until then), as tall as the screen allows
+       and never wider than the room the side panel leaves: the width
+       follows from both, the height from the width, so the page is never
+       stretched */
+    width: min(calc(100% - 340px), calc(81vh * var(--page-ratio, 0.7727)));
+    height: auto;
     aspect-ratio: 8.5 / 11;
-    max-width: calc(100% - 340px);
     background-color: #ffffff;
     position: relative;
     box-shadow: var(--rmn-shadow);
@@ -333,8 +332,6 @@ input[type=text]:read-only {
 
     .template-container {
         width: 100%;
-        max-width: none;
-        height: auto;
     }
 
     .tools-container {
