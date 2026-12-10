@@ -77,6 +77,18 @@ describe('RectangleService', () => {
     expect(service.getIdentificationRectCoords()).toEqual({ x1: 10, x2: 20, y1: 20, y2: 40 });
   });
 
+  it('draws towards the top left as well, within the container', () => {
+    service.init();
+    service.mouseDown({ offsetX: 120, offsetY: 60 } as MouseEvent, true);
+    service.mouseMove({ offsetX: -30, offsetY: 10 } as MouseEvent, true);
+    service.mouseUp({} as MouseEvent, true);
+
+    const rect = svg.querySelector('#identification');
+    expect(['x', 'y', 'width', 'height'].map(a => rect.getAttribute(a))).toEqual(['0', '10', '120', '50']);
+    expect(rect.getAttribute('fill-opacity')).toBe('0.08');
+    expect(service.getIdentificationRectCoords()).toEqual({ x1: 0, x2: 60, y1: 10, y2: 60 });
+  });
+
   it('moving without a button down draws nothing', () => {
     service.init();
     service.mouseMove({ offsetX: 120, offsetY: 60 } as MouseEvent, true);

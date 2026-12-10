@@ -1,5 +1,18 @@
 import { Injectable } from '@angular/core';
+import { clamp, styleZone, svgPoint } from './drawing-utils';
 
+/** A zone in percent of the page; null coordinates when it is not drawn. */
+export interface ZoneCoords {
+  x1: number | null;
+  x2: number | null;
+  y1: number | null;
+  y2: number | null;
+}
+
+const noZone = (): ZoneCoords => ({ x1: null, x2: null, y1: null, y2: null });
+
+/** The rectangle tool of the template editor: draws the identification and
+ *  the questions zones, and keeps both in percent of the page. */
 @Injectable({
   providedIn: 'root'
 })
@@ -9,117 +22,100 @@ export class RectangleService {
   current_mousex = 0;
   current_mousey = 0;
 
-  svgContainer : SVGGraphicsElement;
-  svgRect : SVGGraphicsElement;
+  svgContainer: SVGGraphicsElement;
+  svgRect: SVGGraphicsElement;
 
   isMouseDown = false;
 
-  identificationRectCoords = {x1:null, x2:null, y1:null, y2:null};
-  questionsRectCoords = {x1:null, x2:null, y1:null, y2:null}
+  identificationRectCoords: ZoneCoords = noZone();
+  questionsRectCoords: ZoneCoords = noZone();
 
-  constructor() { }
-
-  init(){
+  init() {
     this.svgContainer = document.querySelector('#svg');
-    this.svgContainer.setAttribute( 'cursor', 'crosshair');
-
-    const indentificationRect = document.querySelector('#identification');
-    if(indentificationRect !== null){
-      indentificationRect.setAttribute( 'cursor', 'default');
-    }
-
-    const questionsRect = document.querySelector('#questions');
-    if(questionsRect !== null){
-      questionsRect.setAttribute( 'cursor', 'default');
+    this.svgContainer.setAttribute('cursor', 'crosshair');
+    for (const id of ['identification', 'questions']) {
+      document.getElementById(id)?.setAttribute('cursor', 'crosshair');
     }
   }
 
-  resetRects(): void{ 
-    this.questionsRectCoords = {x1:null, x2:null, y1:null, y2:null};
-    this.identificationRectCoords = {x1:null, x2:null, y1:null, y2:null};
+  resetRects(): void {
+    this.questionsRectCoords = noZone();
+    this.identificationRectCoords = noZone();
   }
 
-
-  setIdentificationRectCoords(rectCoords): void  {
-    this.identificationRectCoords = rectCoords; 
+  setIdentificationRectCoords(rectCoords: ZoneCoords): void {
+    this.identificationRectCoords = rectCoords;
   }
 
-  setquestionsRectCoords(rectCoords): void  {
-    this.questionsRectCoords = rectCoords; 
+  setquestionsRectCoords(rectCoords: ZoneCoords): void {
+    this.questionsRectCoords = rectCoords;
   }
 
-  getIdentificationRectCoords()  {
+  getIdentificationRectCoords(): ZoneCoords {
     return this.identificationRectCoords;
   }
 
-  getQuestionsRectCoords()  {
+  getQuestionsRectCoords(): ZoneCoords {
     return this.questionsRectCoords;
   }
 
-
-  mouseDown(event: MouseEvent, identification : boolean): void  {
+  mouseDown(event: MouseEvent, identification: boolean): void {
     this.isMouseDown = true;
     // the existing zone is removed when the drag actually starts (mouseMove):
     // removing it here made a click without drag persist an empty 0x0 box
-
     this.svgContainer = document.querySelector('#svg');
-    const svgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    this.svgRect = svgRect as SVGGraphicsElement;
-    this.previous_mousex = event.offsetX;
-    this.previous_mousey = event.offsetY;
+    this.svgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect') as SVGGraphicsElement;
+    const p = this.inside(svgPoint(event, this.svgContainer));
+    this.previous_mousex = p.x;
+    this.previous_mousey = p.y;
   }
 
-  mouseMove(event: MouseEvent, identification : boolean): void  {
-    if(this.isMouseDown === true){
-      if (!this.svgRect.isConnected) {
-        // the drag starts: the previous zone of this kind goes
-        document.getElementById(identification ? "identification" : "questions")?.remove();
-      }
-      this.current_mousex = event.offsetX;
-      this.current_mousey = event.offsetY;
-      const width = Math.abs(this.current_mousex - this.previous_mousex);
-      const height = Math.abs(this.current_mousey - this.previous_mousey);
-      this.svgRect.setAttribute('x', this.previous_mousex.toString());
-      this.svgRect.setAttribute( 'y', this.previous_mousey.toString());
-      this.svgRect.setAttribute( 'width', width.toString());
-      this.svgRect.setAttribute( 'height', height.toString());
-      this.svgRect.setAttribute( 'fill-opacity', "0.01");
-
-      if (identification === true){
-        this.svgRect.setAttribute( 'stroke', "#006eff");
-        this.svgRect.setAttribute( 'id', "identification");
-      }else{
-        this.svgRect.setAttribute( 'stroke', "#1eff00");
-        this.svgRect.setAttribute( 'id', "questions");
-      }
-
-      this.svgRect.setAttribute( 'stroke-width', '3');
-
+  mouseMove(event: MouseEvent, identification: boolean): void {
+    if (!this.isMouseDown) {
+      return;
+    }
+    const id = identification ? 'identification' : 'questions';
+    if (!this.svgRect.isConnected) {
+      // the drag starts: the previous zone of this kind goes
+      document.getElementById(id)?.remove();
+      styleZone(this.svgRect, id);
+      this.svgRect.setAttribute('cursor', 'crosshair');
       this.svgContainer.appendChild(this.svgRect);
     }
-  } 
+    const p = this.inside(svgPoint(event, this.svgContainer));
+    this.current_mousex = p.x;
+    this.current_mousey = p.y;
+    // any direction: the corner pressed first is not always the top left one
+    this.svgRect.setAttribute('x', Math.min(this.previous_mousex, p.x).toString());
+    this.svgRect.setAttribute('y', Math.min(this.previous_mousey, p.y).toString());
+    this.svgRect.setAttribute('width', Math.abs(p.x - this.previous_mousex).toString());
+    this.svgRect.setAttribute('height', Math.abs(p.y - this.previous_mousey).toString());
+  }
 
-  mouseUp(event: MouseEvent, identification : boolean): void {
+  mouseUp(event: MouseEvent, identification: boolean): void {
     this.isMouseDown = false;
-    if (!this.drewSomething()) {
-      return;  // a click without drag: the existing zone stays
+    if (this.drewSomething()) {
+      this.store(identification);
     }
+  }
 
-    const svgContainerWidth = this.svgContainer.clientWidth;
-    const svgContainerHeight = this.svgContainer.clientHeight;
-
-    const rectX1 = Number(this.svgRect.getAttribute('x'));
-    const rectY1 = Number(this.svgRect.getAttribute('y'));
-    const rectX2 = Number(this.svgRect.getAttribute('width')) + rectX1;
-    const rectY2 = Number(this.svgRect.getAttribute('height')) + rectY1;
-
-    const rectCoord = {x1:(rectX1/svgContainerWidth)*100, x2:(rectX2/svgContainerWidth)*100, y1:(rectY1/svgContainerHeight)*100, y2:(rectY2/svgContainerHeight)*100};
-
-    if (identification === true){
-      this.setIdentificationRectCoords(rectCoord);
-    }else{
-      this.setquestionsRectCoords(rectCoord);
+  /** The pointer left the page (without pointer capture): the drawing ends
+   *  where it is. */
+  mouseLeave(event: MouseEvent, identification: boolean): void {
+    if (this.isMouseDown && this.drewSomething()) {
+      this.store(identification);
     }
+    this.isMouseDown = false;
+  }
+
+  /** The point kept within the page. */
+  private inside(p: { x: number; y: number }): { x: number; y: number } {
+    const width = this.svgContainer?.clientWidth;
+    const height = this.svgContainer?.clientHeight;
+    return {
+      x: width ? clamp(p.x, 0, width) : p.x,
+      y: height ? clamp(p.y, 0, height) : p.y,
+    };
   }
 
   /** Whether the current drag produced a visible box. */
@@ -127,86 +123,57 @@ export class RectangleService {
     if (!this.svgRect || !this.svgRect.isConnected) {
       return false;
     }
-    const drawn = Number(this.svgRect.getAttribute('width')) > 0 && Number(this.svgRect.getAttribute('height')) > 0;
+    const drawn = Number(this.svgRect.getAttribute('width')) > 0
+      && Number(this.svgRect.getAttribute('height')) > 0;
     if (!drawn) {
       this.svgRect.remove();
     }
     return drawn;
   }
 
-  mouseLeave(event: MouseEvent, identification : boolean): void {
-    if(this.isMouseDown === true && this.drewSomething()){
-      const svgContainerWidth = this.svgContainer.clientWidth;
-      const svgContainerHeight = this.svgContainer.clientHeight;
-
-      const rectX1 = Number(this.svgRect.getAttribute('x'));
-      const rectY1 = Number(this.svgRect.getAttribute('y'));
-      const rectX2 = Number(this.svgRect.getAttribute('width')) + rectX1;
-      const rectY2 = Number(this.svgRect.getAttribute('height')) + rectY1;
-
-      const rectCoord = {x1:(rectX1/svgContainerWidth)*100, x2:(rectX2/svgContainerWidth)*100, y1:(rectY1/svgContainerHeight)*100, y2:(rectY2/svgContainerHeight)*100};
-
-      if (identification === true){
-        this.setIdentificationRectCoords(rectCoord);
-      }else{
-        this.setquestionsRectCoords(rectCoord);
-      }
+  /** Keep the drawn box, in percent of the page. */
+  private store(identification: boolean): void {
+    const coords = toPercent(this.svgRect, this.svgContainer);
+    if (identification) {
+      this.setIdentificationRectCoords(coords);
+    } else {
+      this.setquestionsRectCoords(coords);
     }
-    this.isMouseDown = false;
   }
 
-  initExistingRects(): void  {
+  /** Draw the stored zones on the page, in pixels of its current size. */
+  initExistingRects(): void {
     const svgContainer = document.querySelector('#svg');
-
-    const svgContainerWidth = svgContainer.clientWidth;
-    const svgContainerHeight = svgContainer.clientHeight;
-
-    const identification = this.getIdentificationRectCoords();
-    const identificationCoords = {x1:null, x2:null, y1:null, y2:null};
-    if(identification != null) {
-      identificationCoords.x1 = identification.x1/100*svgContainerWidth;
-      identificationCoords.x2 = identification.x2/100*svgContainerWidth;
-      identificationCoords.y1 = identification.y1/100*svgContainerHeight;
-      identificationCoords.y2 = identification.y2/100*svgContainerHeight;
+    const zones: [string, ZoneCoords][] = [
+      ['identification', this.getIdentificationRectCoords()],
+      ['questions', this.getQuestionsRectCoords()],
+    ];
+    for (const [id, coords] of zones) {
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      if (coords != null) {
+        const w = svgContainer.clientWidth;
+        const h = svgContainer.clientHeight;
+        rect.setAttribute('x', (coords.x1 / 100 * w).toString());
+        rect.setAttribute('y', (coords.y1 / 100 * h).toString());
+        rect.setAttribute('width', ((coords.x2 - coords.x1) / 100 * w).toString());
+        rect.setAttribute('height', ((coords.y2 - coords.y1) / 100 * h).toString());
+      }
+      styleZone(rect, id);
+      svgContainer.appendChild(rect);
     }
-    
-
-    const questions = this.getQuestionsRectCoords();
-    const questionsCoords = {x1:null, x2:null, y1:null, y2:null};
-    if (questions != null) {
-      questionsCoords.x1 = questions.x1 / 100 * svgContainerWidth;
-      questionsCoords.x2 = questions.x2 / 100 * svgContainerWidth;
-      questionsCoords.y1 = questions.y1 / 100 * svgContainerHeight;
-      questionsCoords.y2 = questions.y2 / 100 * svgContainerHeight;
-    }
-
-    //identification
-    const identificationRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect') as SVGGraphicsElement;
-    if(identification != null) {
-      identificationRect.setAttribute('x', identificationCoords.x1.toString());
-      identificationRect.setAttribute( 'y', identificationCoords.y1.toString());
-      identificationRect.setAttribute( 'width', (identificationCoords.x2 - identificationCoords.x1).toString());
-      identificationRect.setAttribute( 'height', (identificationCoords.y2 - identificationCoords.y1).toString());
-    }
-    identificationRect.setAttribute( 'fill-opacity', "0.01");
-    identificationRect.setAttribute( 'stroke', "#006eff");
-    identificationRect.setAttribute( 'id', "identification");
-    identificationRect.setAttribute( 'stroke-width', '3');
-
-    //questions
-    const questionsRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect') as SVGGraphicsElement;
-    if (questions != null) {
-      questionsRect.setAttribute('x', questionsCoords.x1.toString());
-      questionsRect.setAttribute( 'y', questionsCoords.y1.toString());
-      questionsRect.setAttribute( 'width', (questionsCoords.x2 - questionsCoords.x1).toString());
-      questionsRect.setAttribute( 'height', (questionsCoords.y2 - questionsCoords.y1).toString());
-    }
-    questionsRect.setAttribute( 'fill-opacity', "0.01");
-    questionsRect.setAttribute( 'stroke', "#1eff00");
-    questionsRect.setAttribute( 'id', "questions");
-    questionsRect.setAttribute( 'stroke-width', '3');
-
-    svgContainer.appendChild(identificationRect);
-    svgContainer.appendChild(questionsRect);
   }
+}
+
+/** The box of `rect` in percent of `svg`. */
+export function toPercent(rect: Element, svg: Element): ZoneCoords {
+  const w = svg.clientWidth;
+  const h = svg.clientHeight;
+  const x = Number(rect.getAttribute('x'));
+  const y = Number(rect.getAttribute('y'));
+  return {
+    x1: x / w * 100,
+    x2: (x + Number(rect.getAttribute('width'))) / w * 100,
+    y1: y / h * 100,
+    y2: (y + Number(rect.getAttribute('height'))) / h * 100,
+  };
 }

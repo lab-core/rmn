@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { AfterViewInit, Component, ElementRef, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnInit, ChangeDetectionStrategy, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { SocketHandler, SocketService } from 'src/app/services/socket.service';
 import { TemplateService } from 'src/app/services/template.service';
@@ -21,6 +21,8 @@ import { first } from 'rxjs/operators';
 export class TemplateEditorComponent implements OnInit, AfterViewInit {
   // static: the canvas is always in the template, so it is resolved before ngOnInit
   @ViewChild('cv', { static: true }) canvasRef: ElementRef<HTMLCanvasElement>;
+  // the frame of the page: given the page's proportions once it is loaded
+  @ViewChild('page', { static: true }) pageRef: ElementRef<HTMLElement>;
 
   templateName: string = 'Template';
   toolType: string = 'rectangle';
@@ -80,11 +82,15 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
     const context = canvas.getContext("2d");
 
     const img = new Image();
-    img.onload = function(){
+    img.onload = () => {
       canvas.height = img.height;
       canvas.width = img.width;
       context.drawImage(img, 0, 0);
-    }
+      // the page as it is, not stretched to the frame: the zones are kept in
+      // percent of the page, so they land where they are drawn
+      this.pageRef.nativeElement.style.aspectRatio = `${img.width} / ${img.height}`;
+      this.redrawZones();
+    };
     img.src = this.templateService.getUrl();
   }
 
@@ -107,6 +113,19 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
       });
     };
     this.socketService.on('template_rendered', this.onTemplateRendered);
+  }
+
+  /** Draw the zones again at the size the page has now (they are in pixels
+   *  on the page, and kept in percent), with the handles of the tool. */
+  @HostListener('window:resize')
+  redrawZones(): void {
+    const svg = document.getElementById('svg');
+    if (!svg) return;
+    svg.querySelectorAll('rect, circle').forEach(element => element.remove());
+    this.rectangleService.initExistingRects();
+    if (!this.locked) {
+      this.onToolChange(this.toolType);
+    }
   }
 
   ngAfterViewInit(): void {
@@ -137,6 +156,10 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
 
   mouseDown(event: MouseEvent): void  {
     if (this.locked) return;
+    // the drag goes on when the pointer leaves the page, until it is released
+    if (event instanceof PointerEvent) {
+      (event.currentTarget as Element)?.setPointerCapture?.(event.pointerId);
+    }
     if (this.toolType === 'rectangle'){
       this.rectangleService.mouseDown(event, this.identificationActive);
     } else if(this.toolType === 'selection'){

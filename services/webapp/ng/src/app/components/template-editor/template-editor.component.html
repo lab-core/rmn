@@ -1,12 +1,13 @@
 <div class="template-editor-container">
   <div class="background">
-    <div class="template-container">
+    <div class="template-container" #page>
       <canvas id="cv" #cv></canvas>
       <svg id="svg"
-        (mousedown)="mouseDown($event)"
-        (mouseup)="mouseUp($event)"
-        (mousemove)="mouseMove($event)"
-        (mouseleave)="mouseLeave($event)">
+        (pointerdown)="mouseDown($event)"
+        (pointerup)="mouseUp($event)"
+        (pointermove)="mouseMove($event)"
+        (pointercancel)="mouseLeave($event)"
+        (pointerleave)="mouseLeave($event)">
       </svg>
     </div>
     <div class="tools-container">
