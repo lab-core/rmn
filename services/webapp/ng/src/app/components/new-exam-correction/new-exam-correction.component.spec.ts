@@ -532,7 +532,33 @@ describe('NewExamCorrectionComponent', () => {
     component.selectedRegularTemplate = undefined;
     expect(component.matriculeIsRead()).toBeFalse();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain("pas de zone d'identification");
+    expect(fixture.nativeElement.textContent).toContain("aucun des deux templates");
+  });
+
+  it('a later-pages template without identification zone reads nothing either', async () => {
+    await create([{ ...TEMPLATES[0], has_matricule_box: false },
+                  { ...TEMPLATES[1], has_matricule_box: false }]);
+    selectFront();
+    component.selectedRegularTemplate = 't2';
+    expect(component.matriculeIsRead()).toBeFalse();
+  });
+
+  it('refuses to correct with a cover template without questions zone', async () => {
+    await create([{ ...TEMPLATES[0], n_questions: -1 }, TEMPLATES[1]]);
+    component.taskName = 'Quiz';
+    component.csvName = 'notes.csv';
+    component.csvs = [new File([''], 'notes.csv')];
+    component.selectedRegularTemplate = 't2';
+    selectFront();
+    await component.createTask();
+    expect(notification.showError).toHaveBeenCalledWith(
+      jasmine.stringContaining("Front n'a pas de zone de questions"), 'ERREUR');
+    expect(tasks.addTask).not.toHaveBeenCalled();
+
+    // identifying the copies only: fine
+    component.correct = false;
+    await component.createTask();
+    expect(tasks.addTask).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a cover without identification zone when the later pages are not read', async () => {
@@ -548,7 +574,7 @@ describe('NewExamCorrectionComponent', () => {
 
     await component.createTask();
     expect(notification.showError).toHaveBeenCalledWith(
-      jasmine.stringContaining("pas de zone d'identification"), 'ERREUR');
+      jasmine.stringContaining("aucun des deux templates"), 'ERREUR');
     expect(tasks.addTask).not.toHaveBeenCalled();
 
     // the later pages hold the matricule: fine

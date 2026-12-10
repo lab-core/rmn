@@ -8,10 +8,6 @@ a long job from looking idle, the batch sizes, and the template boxes.
 import datetime as dt
 import threading
 import os
-from python.process_copy.config import (
-    DEFAULT_GRADE_BOX,
-    DEFAULT_MATRICULE_BOX,
-)
 from python.process_copy.parser import grade_box, matricule_box
 
 
@@ -89,24 +85,21 @@ def apply_template_boxes(box_grade_list, box_matricule_list, regular_box_matricu
                          later_pages=True):
     """Point the recogniser at the boxes of this job's templates.
 
-    The boxes are module globals of ``config``; a job whose template defines
-    no box used to keep the previous job's coordinates (one process handles
-    many jobs outside production), so it now falls back to the defaults.
+    The boxes are module globals of ``config``, all three set for every job
+    (one process handles many jobs outside production): a job never inherits
+    the previous job's.
 
-    ``later_pages`` False (the job's ``matricule_on_later_pages``): no box at
-    all on the pages after the cover, not even the default one, so the
-    matricule is read on the cover page only.
-
-    A cover template without an identification zone has no box on the cover:
-    the cover is skipped and the matricule is read on the later pages. The
-    default box used to be read there, a region of a page it was not drawn
-    for, and its digits were mixed with the ones of the later pages.
+    A zone a template does not have is not read: its box is None. A cover
+    template without an identification zone skips the cover, a later-pages
+    template without one skips the later pages, and ``later_pages`` False
+    (the job's ``matricule_on_later_pages``) skips them too. The job used to
+    fall back on default boxes, regions of a page they were not drawn for,
+    and their digits were mixed with the real ones.
     """
-    def rounded(values, default):
-        return tuple(round(x, 2) for x in values) if values is not None else default
+    def rounded(values):
+        return tuple(round(x, 2) for x in values) if values is not None else None
 
     matricule_box['exam']['regular'] = (
-        rounded(regular_box_matricule_list, DEFAULT_MATRICULE_BOX['exam']['regular'])
-        if later_pages else None)
-    matricule_box['exam']['front'] = rounded(box_matricule_list, None)
-    grade_box['exam']['grade'] = rounded(box_grade_list, DEFAULT_GRADE_BOX['exam']['grade'])
+        rounded(regular_box_matricule_list) if later_pages else None)
+    matricule_box['exam']['front'] = rounded(box_matricule_list)
+    grade_box['exam']['grade'] = rounded(box_grade_list)

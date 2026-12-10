@@ -1,5 +1,3 @@
-import copy
-
 # regex to find a matricule: 7 digits followed by not a number or the end of the line
 re_mat = '[1-2]\\d{6}(?=(?:\\D|$))'
 len_mat = 7
@@ -16,7 +14,10 @@ grade_box = {
         # 'trim': [(0, -1), (1, 2), (2, 2), (3, 3), (4, 2), (5, 3)]
     }
 }
-# default coordinates
+# coordinates of the command line tool (parser.py) and of the test fixtures.
+# A job never falls back on them: it reads the zones of its templates only,
+# and a zone a template does not have is not read (see
+# runtime.apply_template_boxes)
 matricule_box = {
     "exam": {
         'front': (0.05, 0.85, 0.15, 0.35),
@@ -24,11 +25,6 @@ matricule_box = {
         'separate_box': True  # True if there are some boxes for each digit of the matricule
     }
 }
-
-# the boxes above are overwritten with the template of each job; a job whose
-# template has no box must fall back to these, not inherit the previous job's
-DEFAULT_GRADE_BOX = copy.deepcopy(grade_box)
-DEFAULT_MATRICULE_BOX = copy.deepcopy(matricule_box)
 
 # digit the model confuses -> digit it may actually be. The second one is added
 # to the candidates of a box with probability 0, so it is only chosen when the

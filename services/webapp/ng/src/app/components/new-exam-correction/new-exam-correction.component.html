@@ -55,7 +55,7 @@
 }
                             </mat-select>
                         </mat-form-field>
-                        @if (!matriculeIsRead()) {
+                        @if (selectedFrontTemplate && !matriculeIsRead()) {
                           <small class="q-alert">{{noIdZoneMessage}}</small>
                         }
                         <app-help-tip key="wizard.templates"></app-help-tip>

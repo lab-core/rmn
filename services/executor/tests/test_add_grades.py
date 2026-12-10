@@ -106,6 +106,28 @@ def test_a_page_a_previous_run_overwrote_is_read_from_its_backup(
     assert _graded(storage_root, "a").is_file()
 
 
+def test_without_questions_zone_the_copies_keep_their_scanned_cover(
+        mongo_db, storage_root, pdf_factory, monkeypatch, tmp_path):
+    # no default box to write the grades over: nothing is drawn, and the
+    # graded page of an earlier run (the zone was there then) goes
+    job = _job_with_copies(mongo_db, storage_root, pdf_factory, ("a",))
+    mongo_db["template"].update_one(
+        {"template_id": "front"}, {"$set": {"grade_box": None}})
+    mongo_db["job_documents"].update_one(
+        {"document_index": 0},
+        {"$set": {"graded_cover": {"old": 1}, "cover_check": "moved"}})
+    _graded(storage_root, "a").parent.mkdir(parents=True, exist_ok=True)
+    _graded(storage_root, "a").write_bytes(b"%PDF earlier run")
+    monkeypatch.setattr(module, "add_grades", lambda *a, **k: pytest.fail("drawn"))
+
+    failed = module.process_writing(job, tmp_path, dpi=72, batches=InlineBatches())
+
+    assert failed == []
+    assert not _graded(storage_root, "a").exists()
+    doc = mongo_db["job_documents"].find_one({"document_index": 0})
+    assert "graded_cover" not in doc and "cover_check" not in doc
+
+
 def test_a_failed_overlay_leaves_the_copy_to_its_scanned_page(
         mongo_db, storage_root, pdf_factory, monkeypatch, tmp_path):
     job = _job_with_copies(mongo_db, storage_root, pdf_factory, ("a", "b"))

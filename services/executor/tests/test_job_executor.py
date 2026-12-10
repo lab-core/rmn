@@ -174,34 +174,30 @@ def test_a_pod_that_did_not_get_the_lock_leaves_it_alone(mongo_db):
 # --------------------------------------------------- template boxes (X11)
 
 
-def test_template_boxes_fall_back_to_the_defaults():
-    from process_copy.config import DEFAULT_GRADE_BOX, DEFAULT_MATRICULE_BOX
-
-    runtime.apply_template_boxes([0.1, 0.9, 0.6, 0.9], [0.2, 0.8, 0.1, 0.3], None)
+def test_a_zone_a_template_does_not_have_is_not_read():
+    runtime.apply_template_boxes(
+        [0.1, 0.9, 0.6, 0.9], [0.2, 0.8, 0.1, 0.3], [0.5, 0.9, 0.0, 0.1])
     assert runtime.grade_box["exam"]["grade"] == (0.1, 0.9, 0.6, 0.9)
     assert runtime.matricule_box["exam"]["front"] == (0.2, 0.8, 0.1, 0.3)
-    assert runtime.matricule_box["exam"]["regular"] == DEFAULT_MATRICULE_BOX["exam"]["regular"]
+    assert runtime.matricule_box["exam"]["regular"] == (0.5, 0.9, 0.0, 0.1)
 
-    # the next job has no boxes: it must not inherit the previous job's
+    # the next job's templates have no zones: no box, neither the previous
+    # job's nor a default one drawn for another page
     runtime.apply_template_boxes(None, None, None)
-    assert runtime.grade_box["exam"]["grade"] == DEFAULT_GRADE_BOX["exam"]["grade"]
-    # a cover template without identification zone: the cover is skipped,
-    # not read at the default box
+    assert runtime.grade_box["exam"]["grade"] is None
     assert runtime.matricule_box["exam"]["front"] is None
+    assert runtime.matricule_box["exam"]["regular"] is None
 
 
 def test_a_job_without_later_pages_template_has_no_later_pages_box():
-    from process_copy.config import DEFAULT_MATRICULE_BOX
-
     runtime.apply_template_boxes(None, [0.2, 0.8, 0.1, 0.3], [0.5, 0.9, 0.0, 0.1],
                                  later_pages=False)
     assert runtime.matricule_box["exam"]["regular"] is None
     assert runtime.matricule_box["exam"]["front"] == (0.2, 0.8, 0.1, 0.3)
 
-    # the next job reads its later pages again, with the default box
-    runtime.apply_template_boxes(None, None, None)
-    default = DEFAULT_MATRICULE_BOX["exam"]["regular"]
-    assert runtime.matricule_box["exam"]["regular"] == default
+    # the next job reads its later pages again, at its template's zone
+    runtime.apply_template_boxes(None, None, [0.5, 0.9, 0.0, 0.1])
+    assert runtime.matricule_box["exam"]["regular"] == (0.5, 0.9, 0.0, 0.1)
 
 
 # ------------------------------------------------------------ job ids (X20)

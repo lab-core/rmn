@@ -55,8 +55,9 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   selectedRegularTemplate: string = "";
   readonly noLaterPagesTemplate = NO_LATER_PAGES_TEMPLATE;
   /** Shown inline and when the task is refused: one wording for both. */
-  readonly noIdZoneMessage = "Le template de la page de garde n'a pas de zone d'identification : "
-    + "choisissez un template pour les pages suivantes, où lire le matricule.";
+  readonly noIdZoneMessage = "Le matricule ne peut être lu nulle part : aucun des deux templates "
+    + "n'a de zone d'identification. Ajoutez-en une, ou choisissez un template pour les pages "
+    + "suivantes qui en a une.";
   /** The cover template's zones are being drawn by the executor: its number
    *  of questions is the one of its previous zones until then. */
   frontTemplateRendering = false;
@@ -250,15 +251,20 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
     return this.frontTemplateRendering;
   }
 
-  /** Whether the matricule can be read somewhere: the cover template has an
-   *  identification zone, or the later pages are read. No template picked
-   *  for the later pages yet counts as none. A template listed without the
-   *  field (one of a shared task) is given the benefit of the doubt. */
+  /** Whether the matricule can be read somewhere: the cover template or the
+   *  later-pages one has an identification zone (a zone a template does not
+   *  have is not read: there is no default box). No template picked for the
+   *  later pages yet counts as none. A template listed without the field
+   *  (one of a shared task) is given the benefit of the doubt. */
   matriculeIsRead(): boolean {
-    const front = this.templates?.find(t => t['template_id'] === this.selectedFrontTemplate);
+    const hasIdZone = (id: string): boolean => {
+      const template = this.templates?.find(t => t['template_id'] === id);
+      return !template || template['has_matricule_box'] !== false;
+    };
     const laterPages = !!this.selectedRegularTemplate
       && this.selectedRegularTemplate !== NO_LATER_PAGES_TEMPLATE;
-    return !front || front['has_matricule_box'] !== false || laterPages;
+    return (!!this.selectedFrontTemplate && hasIdZone(this.selectedFrontTemplate))
+      || (laterPages && hasIdZone(this.selectedRegularTemplate));
   }
 
   updateTotals() {
@@ -711,6 +717,11 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
         "ERREUR");
     } else if (!this.matriculeIsRead()) {
       this.notifyService.showError(this.noIdZoneMessage, "ERREUR");
+    } else if (this.correct && !(this.nQuestions > 0)) {
+      // no questions zone on the cover: no grade table to read or write in
+      this.notifyService.showError(
+        `Le template ${this.selectedFrontTemplateName} n'a pas de zone de questions : ajoutez-en une pour corriger.`,
+        "ERREUR");
     } else if (this.correct && this.incompleteQuestions().length > 0) {
       this.notifyService.showError(
         `Veuillez indiquer le nombre de pages et de points de ${this.incompleteQuestions().join(", ")}, ou ignorer la question.`,
