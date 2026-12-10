@@ -65,6 +65,8 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
    *  being rendered (a render takes a few seconds once an executor is up). */
   renderPollMs = 3000;
   private renderPoll: ReturnType<typeof setTimeout> = null;
+  // the page is left: a poll answered after that starts no other
+  private destroyed = false;
   disabled: boolean = false;
   uploading: boolean = false;
   statisticsForStudents: boolean = true;
@@ -183,6 +185,7 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   }
 
   async ngOnDestroy(): Promise<void> {
+    this.destroyed = true;
     clearTimeout(this.renderPoll);
     this.saveTask();
   }
@@ -231,7 +234,8 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
     if (this.waitForRender(template)) {
       return;
     }
-    if (template['n_questions'] !== this.nQuestions) {
+    // a template never rendered has no count: the draft's questions stay
+    if (typeof template['n_questions'] === 'number' && template['n_questions'] !== this.nQuestions) {
       this.nQuestions = template['n_questions'];
       this.updateQuestionsCount();
       this.updateTotals();
@@ -242,13 +246,18 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   /** Whether `template` is still being rendered; if so, the templates are
    *  fetched again shortly (which syncs the questions once it is done). */
   private waitForRender(template: object | null): boolean {
+    this.frontTemplateRendering = !!template?.['rendering'];
+    this.pollWhileRendering();
+    return this.frontTemplateRendering;
+  }
+
+  /** Fetch the templates again shortly while the cover template renders. */
+  private pollWhileRendering(): void {
     clearTimeout(this.renderPoll);
     this.renderPoll = null;
-    this.frontTemplateRendering = !!template?.['rendering'];
-    if (this.frontTemplateRendering) {
+    if (this.frontTemplateRendering && !this.destroyed) {
       this.renderPoll = setTimeout(() => this.getTemplates(), this.renderPollMs);
     }
-    return this.frontTemplateRendering;
   }
 
   /** Whether the matricule can be read somewhere: the cover template or the
@@ -470,6 +479,10 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
           // this.selectedRegularTemplate = this.templates[0]['template_id'];
         }
 
+      },
+      () => {
+        // a poll lost to the network: ask again rather than stay "rendering"
+        this.pollWhileRendering();
       });
   }
 

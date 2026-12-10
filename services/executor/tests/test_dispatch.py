@@ -584,6 +584,34 @@ def test_the_render_flag_is_cleared_once_rendered(
     assert "render_queued_at" not in record
 
 
+def test_a_render_leaves_the_flag_of_a_newer_save(
+    tmp_path: Path, storage_root: Path, mongo_db: Any, monkeypatch: Any
+) -> None:
+    # the zones were saved again while this render ran: the flag is the newer
+    # save's, cleared by its own render, not by this one with the old count
+    file_id = _template_png(storage_root, [])
+    mongo_db["template"].insert_one(
+        {
+            "template_id": "front",
+            "user_id": "teacher",
+            "template_file_id": file_id,
+            "render_queued_at": "first save",
+        }
+    )
+    render = templates._render_template
+
+    def saved_again_meanwhile(db, *args):
+        mongo_db["template"].update_one(
+            {"template_id": "front"}, {"$set": {"render_queued_at": "second save"}})
+        render(db, *args)
+
+    monkeypatch.setattr(templates, "_render_template", saved_again_meanwhile)
+    templates.process_template(Database(), Storage(), MagicMock(), "front", tmp_path)
+
+    record = mongo_db["template"].find_one({"template_id": "front"})
+    assert record["render_queued_at"] == "second save"
+
+
 def test_a_failed_render_clears_its_flag_too(tmp_path: Path, mongo_db: Any) -> None:
     # the image is gone: the render fails, the form must not wait on it
     mongo_db["template"].insert_one(

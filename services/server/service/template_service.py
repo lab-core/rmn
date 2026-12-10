@@ -23,11 +23,18 @@ redis = redis_client()
 RENDER_TIMEOUT = dt.timedelta(minutes=10)
 
 
-def render_pending(template):
+def render_pending(template: dict) -> bool:
     """Whether the executor has not drawn ``template``'s zones yet.
 
     Its ``n_questions`` is the one of its previous zones until then: the task
     form waits for the render instead of taking it.
+
+    Args:
+        template: The template document.
+
+    Returns:
+        True while a render queued less than ``RENDER_TIMEOUT`` ago is not
+        done.
     """
     queued = template.get("render_queued_at")
     if queued is None:
@@ -35,6 +42,7 @@ def render_pending(template):
     if queued.tzinfo is None:  # pymongo hands back naive UTC datetimes
         queued = queued.replace(tzinfo=dt.UTC)
     return dt.datetime.now(dt.UTC) - queued < RENDER_TIMEOUT
+
 
 class TemplateService():
 
@@ -325,6 +333,48 @@ class TemplateService():
             # the source was never rendered: let the executor draw the boxes
             redis.lpush("job_queue", json.dumps({"template_id": new_id}))
         return new_id, name
+
+    @staticmethod
+    def task_zones_error(
+        db, front_template_id: str, regular_template_id: str | None, correcting: bool
+    ) -> str | None:
+        """Why a task on these templates would read nothing, None when fine.
+
+        A zone a template does not have is not read (the executor has no
+        default box any more): the matricule needs an identification zone on
+        the cover or on the later-pages template, and the correction needs
+        the questions zone of the cover. A template that cannot be found is
+        not judged here.
+
+        Args:
+            db: The RMN database.
+            front_template_id: The cover template.
+            regular_template_id: The later-pages template, None when the
+                later pages are not read.
+            correcting: Whether the task grades the copies.
+
+        Returns:
+            The reason, in French for the user; None when nothing is missing.
+        """
+        def find(template_id):
+            if not template_id:
+                return None
+            return db["template"].find_one(
+                {"template_id": template_id},
+                {"matricule_box": 1, "grade_box": 1, "template_name": 1},
+            )
+
+        front = find(front_template_id)
+        regular = find(regular_template_id)
+        if front is None or (regular_template_id and regular is None):
+            return None
+        if not front.get("matricule_box") and not (regular or {}).get("matricule_box"):
+            return ("le matricule ne peut être lu nulle part : aucun des templates "
+                    "n'a de zone d'identification.")
+        if correcting and not front.get("grade_box"):
+            return (f"le template {front.get('template_name', '')} n'a pas de zone "
+                    "de questions : ajoutez-en une pour corriger.")
+        return None
 
     @staticmethod
     def readable_by(template_id, user_id):

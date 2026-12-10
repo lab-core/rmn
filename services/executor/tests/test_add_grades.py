@@ -122,10 +122,11 @@ def test_without_questions_zone_the_copies_keep_their_scanned_cover(
 
     failed = module.process_writing(job, tmp_path, dpi=72, batches=InlineBatches())
 
-    assert failed == []
+    assert failed == [0]
     assert not _graded(storage_root, "a").exists()
     doc = mongo_db["job_documents"].find_one({"document_index": 0})
-    assert "graded_cover" not in doc and "cover_check" not in doc
+    # the task list says the grades are not on the cover page
+    assert "graded_cover" not in doc and doc["cover_check"] == "not_written"
 
 
 def test_a_failed_overlay_leaves_the_copy_to_its_scanned_page(

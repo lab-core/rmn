@@ -273,20 +273,24 @@ def process_writing(job, TMP_DIR, dpi=300, shape=(8.5, 11), batches=None):
     regular_template_id = job["regular_template_id"]
     box_grades, _, _ = db.get_templates_info(front_template_id, regular_template_id)
     if box_grades is None:
-        # no questions zone on the cover template: no grade table to write
-        # in (a default box was written over whatever was there). Every copy
-        # keeps its scanned cover page, a graded one of an earlier run goes
+        # no questions zone on the cover template (erased since the task was
+        # created): no grade table to write in, a default box was written
+        # over whatever was there. Every copy keeps its scanned cover page,
+        # a graded one of an earlier run goes (its zone is gone), and is
+        # marked NOT_WRITTEN so the task list says the grades are not on it
         print("The cover template has no questions zone: "
               "grades not written on the copies")
+        failed = []
         try:
             for doc in db.documents_collection().find({"job_id": job_id}):
                 graded = graded_path(doc["rel_filepath"])
                 if os.path.exists(graded):
                     os.remove(graded)
-                _record_cover(db, job_id, doc, None)
+                _record_cover(db, job_id, doc, None, NOT_WRITTEN)
+                failed.append(doc["document_index"])
         finally:
             db.close()
-        return []
+        return sorted(failed)
     grade_layout = template_layout(db, front_template_id, box_grades)
     n_pages_per_question = job.get("n_pages_per_question")
     if n_pages_per_question is None:

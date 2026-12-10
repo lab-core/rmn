@@ -287,6 +287,18 @@ def evaluate(user_id):
     db = mongo["RMN"]
     collection = db["eval_jobs"]
 
+    # the form checks it too, but not a shared task's templates, an older
+    # client or a direct call: every copy would come back without matricule
+    # graded when a question has pages or points (identifying only sends none)
+    correcting = any(n for _, n in n_pages_per_question + n_max_points_per_question)
+    error = TemplateService.task_zones_error(
+        db, front_template_id, regular_template_id, correcting)
+    if error:
+        return Response(
+            response=json.dumps({"response": f"Error: {error}"}),
+            status=400,
+        )
+
     if source is not None and source.get("user_id") != user_id:
         # only the source's own templates: the form must not be a way to copy
         # any template whose id is known

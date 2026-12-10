@@ -425,6 +425,7 @@ def _shared_source(app_module_fixture, storage_root, share_token=None, rendered=
             "template_name": name,
             "template_file_id": f"template/{template_id}.png",
             "grade_box": [0.1, 0.2, 0.3, 0.4],
+            "matricule_box": [0.5, 0.9, 0.0, 0.1],
             "n_questions": 1,
             "locked": False,
         }
@@ -559,7 +560,8 @@ def test_a_template_of_their_own_picked_in_the_wizard_is_not_copied(
     source = _shared_source(app_module_fixture, storage_root)
     db["template"].insert_one(
         {"template_id": "bobs", "user_id": "bob", "template_name": "Mine",
-         "template_file_id": "template/bobs.png"}
+         "template_file_id": "template/bobs.png",
+         "grade_box": [0.1, 0.2, 0.3, 0.4], "matricule_box": [0.5, 0.9, 0.0, 0.1]}
     )
 
     resp = _from_shared(client, login("bob"), source,
@@ -582,7 +584,8 @@ def test_only_the_templates_of_the_source_are_copied(
     source = _shared_source(app_module_fixture, storage_root)
     db["template"].insert_one(
         {"template_id": "other", "user_id": "carol", "template_name": "Carol's",
-         "template_file_id": "template/other.png"}
+         "template_file_id": "template/other.png",
+         "grade_box": [0.1, 0.2, 0.3, 0.4], "matricule_box": [0.5, 0.9, 0.0, 0.1]}
     )
     (storage_root / "template" / "other.png").write_bytes(b"carol")
 
@@ -694,3 +697,64 @@ def test_a_shared_task_without_later_pages_template_copies_the_front_one_only(
         "user_id"
     ] == "bob"
     assert db["template"].count_documents({"user_id": "bob"}) == 1
+
+
+def _templates(app_module_fixture, front, regular):
+    db = app_module_fixture.mongo["RMN"]["template"]
+    db.insert_one({"template_id": "front", "template_name": "Cover", **front})
+    db.insert_one({"template_id": "regular", "template_name": "Later", **regular})
+
+
+ID_ZONE = [0.2, 0.8, 0.1, 0.3]
+GRADE_ZONE = [0.1, 0.9, 0.6, 0.9]
+
+
+def test_a_task_whose_matricule_is_read_nowhere_is_refused(
+    client, user_factory, login, app_module_fixture
+):
+    # no default box any more: every copy would come back without matricule
+    user_factory("alice")
+    token = login("alice")
+    _templates(app_module_fixture, {"grade_box": GRADE_ZONE}, {"matricule_box": None})
+    eval_jobs = app_module_fixture.mongo["RMN"]["eval_jobs"]
+
+    resp = _evaluate(client, "alice", token, [["Q1", 1]], [["Q1", 5]])
+    assert resp.status_code == 400
+    assert "zone d'identification" in resp.get_json(force=True)["response"]
+    assert eval_jobs.count_documents({}) == 0
+
+    # the later pages not read: the cover's zone is the only one that counts
+    resp = _evaluate(
+        client, "alice", token, [["Q1", 1]], [["Q1", 5]],
+        regular_template_id="", regular_template_name="",
+        matricule_on_later_pages="false",
+    )
+    assert resp.status_code == 400
+
+
+def test_the_identification_zone_of_the_later_pages_is_enough(
+    client, user_factory, login, app_module_fixture
+):
+    user_factory("alice")
+    token = login("alice")
+    _templates(
+        app_module_fixture, {"grade_box": GRADE_ZONE}, {"matricule_box": ID_ZONE})
+
+    resp = _evaluate(client, "alice", token, [["Q1", 1]], [["Q1", 5]])
+    assert resp.status_code == 200, resp.data
+
+
+def test_grading_needs_the_questions_zone_of_the_cover(
+    client, user_factory, login, app_module_fixture
+):
+    user_factory("alice")
+    token = login("alice")
+    _templates(app_module_fixture, {"matricule_box": ID_ZONE}, {})
+
+    resp = _evaluate(client, "alice", token, [["Q1", 1]], [["Q1", 5]])
+    assert resp.status_code == 400
+    assert "Cover n'a pas de zone de questions" in resp.get_json(force=True)["response"]
+
+    # identifying the copies only: no question sent, nothing to grade
+    resp = _evaluate(client, "alice", token, [], [])
+    assert resp.status_code == 200, resp.data

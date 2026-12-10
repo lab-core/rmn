@@ -526,6 +526,32 @@ describe('NewExamCorrectionComponent', () => {
     expect(component.questionKeys).toEqual(['Q1', 'Q2', 'Q3']);
   });
 
+  it('a failed poll asks again, leaving the page stops the polling', async () => {
+    const rendering = [{ ...TEMPLATES[0], rendering: true }, TEMPLATES[1]];
+    localStorage.setItem('newTask', JSON.stringify({ name: 'Draft', frontTemplate: 't1', nQuestions: 3 }));
+    await create(rendering, c => c.renderPollMs = 0);
+    await settle();
+    http.expectOne('/api/templates/user').flush('down', { status: 502, statusText: 'Bad Gateway' });
+    await settle();
+    expect(component.frontTemplateRendering).toBeTrue();
+
+    // asked again; the user leaves before the answer: no poll after it
+    const pending = http.expectOne('/api/templates/user');
+    component.ngOnDestroy();
+    pending.flush({ response: rendering });
+    await settle();
+    http.expectNone('/api/templates/user');
+  });
+
+  it('a template never rendered leaves the draft questions alone', async () => {
+    localStorage.setItem('newTask', JSON.stringify({
+      name: 'Draft', frontTemplate: 't1', nQuestions: 2, nPages: { Q1: 2 }, maxPoints: { Q1: 5 },
+    }));
+    await create([{ ...TEMPLATES[0], n_questions: null }, TEMPLATES[1]]);
+    expect(component.nQuestions).toBe(2);
+    expect(component.nPagesPerQuestion.get('Q1')).toBe(2);
+  });
+
   it('no template picked yet for the later pages counts as none', async () => {
     await create([{ ...TEMPLATES[0], has_matricule_box: false }, TEMPLATES[1]]);
     selectFront();

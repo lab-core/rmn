@@ -21,13 +21,20 @@ def process_template(db, storage, sio, temp_id, WORK_TMP_DIR):
 
     The render flag the server set when it queued this render is cleared
     whatever happens: the task form waits on it, and a failed render must not
-    keep it waiting (until the server's timeout).
+    keep it waiting (until the server's timeout). Only the flag seen when the
+    render started: zones saved again meanwhile set a newer one, which their
+    own render clears, or this one would hand the form the old count.
     """
+    collection = db.get_collection("template")
+    template = collection.find_one({"template_id": temp_id}, {"render_queued_at": 1})
+    queued = (template or {}).get("render_queued_at")
     try:
         _render_template(db, storage, sio, temp_id, WORK_TMP_DIR)
     finally:
-        db.get_collection("template").update_one(
-            {"template_id": temp_id}, {"$unset": {"render_queued_at": ""}})
+        if queued is not None:
+            collection.update_one(
+                {"template_id": temp_id, "render_queued_at": queued},
+                {"$unset": {"render_queued_at": ""}})
 
 
 def _render_template(db, storage, sio, temp_id, WORK_TMP_DIR):
