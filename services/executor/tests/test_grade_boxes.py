@@ -6,6 +6,8 @@ On the template the grade boxes are the aligned ones left empty; on a copy,
 where they hold the grades, the aligned boxes covering the most area.
 """
 
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
@@ -373,3 +375,18 @@ def test_the_cells_of_a_template_land_on_the_same_place_of_any_frame():
         (x + dx, y + dy, w, h) for x, y, w, h in rects
     ]
     assert cells_in_frame(None, box, PAGE) is None
+
+
+
+def test_the_rows_of_a_table_whose_lines_stop_short_are_the_grade_boxes():
+    """The Réservé table of the Polytechnique answer booklet (A26), at 300
+    dpi: one cell per question with its label and maximum, the grade written
+    between them; its double row lines stop 4 px short of the border, so the
+    whole table used to be taken for a single grade box."""
+    path = Path(__file__).resolve().parent / "fixtures" / "grade_tables" / "booklet_reserve.png"
+    gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    cnts = find_grade_boxes(gray, thick=1)
+    rects = sorted(cv2.boundingRect(c) for c in cnts)
+    assert len(rects) == 6, rects  # Q1 to Q5 and the total
+    heights = [h for _, _, _, h in rects]
+    assert max(heights) - min(heights) <= 4, rects
