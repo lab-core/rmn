@@ -33,7 +33,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
   disabled: boolean = false;
   // an example template, or one of another user: shown, never edited
   locked: boolean = false;
-  nQuestions: number = -1;
+  nQuestions: number = 0;
 
   constructor(
     public templateService : TemplateService,
@@ -66,7 +66,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
       this.rectangleService.initExistingRects();
       this.locked = this.templateService.getLocked();
       this.disabled = this.locked;
-      this.nQuestions = this.templateService.getNQuestions();
+      this.nQuestions = this.templateService.getNQuestions() ?? 0;
 
       this.joinSocket();
       this.loadTemplate();
@@ -120,7 +120,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
           const file = new File([data], this.templateService.getName());
           this.templateService.setFile(file);
           await this.templateService.createNewTemplate(file);
-          this.nQuestions = this.templateService.getNQuestions();
+          this.nQuestions = this.templateService.getNQuestions() ?? 0;
           await this.loadTemplate();
           this.notifyService.showSuccess("Le template a été mis à jour.", "Rendu");
           this.disabled = this.templateService.getLocked();

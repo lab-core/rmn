@@ -56,14 +56,15 @@
               <mat-icon class="zone-check">check_circle</mat-icon>
             </button>
           }
-          @if (nQuestions >= 0) {
-            <div class="question-container">
-              <mat-icon>format_list_numbered</mat-icon>
-              <p>Nombre de questions: {{nQuestions}}</p>
-            </div>
-          }
         </section>
       }
+      <!-- always shown, whatever the tool: the count of the rendered template -->
+      <section class="panel-section">
+        <div class="question-container">
+          <mat-icon>format_list_numbered</mat-icon>
+          <p>Nombre de questions: {{nQuestions}}</p>
+        </div>
+      </section>
       <div class="panel-spacer"></div>
       @if (!locked) {
         <div class="confirmation-container">

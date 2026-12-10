@@ -78,6 +78,16 @@ describe('TemplateEditorComponent', () => {
     expect(socket.socket.handlers['template_rendered']).toBeDefined();
   });
 
+  it('always shows the number of questions, whatever the tool', () => {
+    create();
+    for (const tool of ['selection', 'delete', 'rectangle']) {
+      component.toolType = tool;
+      component.onToolChange(tool);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Nombre de questions: 3');
+    }
+  });
+
   it('a locked template is shown read-only, without the drawing tools', () => {
     create();
     templates.setLocked(true);
