@@ -86,6 +86,12 @@ updates:
       # #70230). Lift when zone.js supports jasmine 7 or the tests go zoneless.
       - dependency-name: jasmine-core
         versions: [">=7"]
+    # Not an ignore, but kept with them: package.json `overrides` pins ws to
+    # ^8.23.0. GHSA-37g9-w4hg-h9qr (ws < 8.23.0, high, 2026-12-01) reaches the
+    # production tree through socket.io-client -> engine.io-client, and
+    # engine.io-client 6.6.8 still asks for ws ~8.21.0, so no bump could fix it
+    # and the audit failed on every PR (#325, #326, #328). Drop the override
+    # once an engine.io-client release accepts ws >= 8.23.
   - package-ecosystem: docker
     directories:
       - /services/server
