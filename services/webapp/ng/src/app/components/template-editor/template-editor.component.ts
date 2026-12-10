@@ -33,7 +33,8 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
   disabled: boolean = false;
   // an example template, or one of another user: shown, never edited
   locked: boolean = false;
-  nQuestions: number = 0;
+  // null while unknown: shown as a dash, not as 0 questions
+  nQuestions: number | null = null;
 
   constructor(
     public templateService : TemplateService,
@@ -66,7 +67,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
       this.rectangleService.initExistingRects();
       this.locked = this.templateService.getLocked();
       this.disabled = this.locked;
-      this.nQuestions = this.templateService.getNQuestions() ?? 0;
+      this.nQuestions = this.templateService.getNQuestions();
 
       this.joinSocket();
       this.loadTemplate();
@@ -112,7 +113,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
     this.socketService.join(this.templateService.getId());
     this.onTemplateRendered = async (data: any) => {
       data = JSON.parse(data);
-      this.templateService.setNQuestions(data["n_questions"] || 0);
+      this.templateService.setNQuestions(data["n_questions"]);
       const formdata: FormData = new FormData();
       this.userService.addTokens(formdata);
       formdata.append('template_id', this.templateService.getId());
@@ -120,7 +121,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
           const file = new File([data], this.templateService.getName());
           this.templateService.setFile(file);
           await this.templateService.createNewTemplate(file);
-          this.nQuestions = this.templateService.getNQuestions() ?? 0;
+          this.nQuestions = this.templateService.getNQuestions();
           await this.loadTemplate();
           this.notifyService.showSuccess("Le template a été mis à jour.", "Rendu");
           this.disabled = this.templateService.getLocked();

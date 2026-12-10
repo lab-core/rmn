@@ -88,6 +88,16 @@ describe('TemplateEditorComponent', () => {
     }
   });
 
+  it('shows a dash while the number of questions is unknown, and 0 when there are none', () => {
+    create();
+    component.nQuestions = null;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Nombre de questions: —');
+    component.nQuestions = 0;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Nombre de questions: 0');
+  });
+
   it('a locked template is shown read-only, without the drawing tools', () => {
     create();
     templates.setLocked(true);

@@ -10,7 +10,8 @@ export class TemplateService {
   name: string;
   id: string;
   locked: boolean = false;
-  nQuestions: number = 0;
+  // null while the count is unknown (not sent by the server)
+  nQuestions: number | null = null;
 
   constructor() {
     this.id = localStorage.getItem('templateId');
@@ -20,7 +21,7 @@ export class TemplateService {
     this.id = undefined;
     this.name = undefined;
     this.locked = false;
-    this.nQuestions = 0;
+    this.nQuestions = null;
     localStorage.removeItem('templateId');
   }
 
@@ -65,11 +66,12 @@ export class TemplateService {
     return this.id;
   }
 
-  setNQuestions(nQuestions: number) {
-    this.nQuestions = nQuestions;
+  /** Keep the count of questions; anything but a number means it is unknown. */
+  setNQuestions(nQuestions: number | null | undefined) {
+    this.nQuestions = typeof nQuestions === 'number' ? nQuestions : null;
   }
 
-  getNQuestions() {
+  getNQuestions(): number | null {
     return this.nQuestions;
   }
 
