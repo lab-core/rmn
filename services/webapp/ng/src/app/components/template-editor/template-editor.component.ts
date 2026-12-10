@@ -76,6 +76,12 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
 
   private onTemplateRendered: SocketHandler;
 
+  /** The number of questions as shown: a dash while it is unknown, and 0 for
+   *  a template without a questions zone (rendered with -1 questions). */
+  get questionsLabel(): string {
+    return this.nQuestions === null ? '—' : String(Math.max(this.nQuestions, 0));
+  }
+
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     if (this.templateService.getUrl()) {

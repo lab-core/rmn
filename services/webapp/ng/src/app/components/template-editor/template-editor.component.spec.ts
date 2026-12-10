@@ -96,6 +96,10 @@ describe('TemplateEditorComponent', () => {
     component.nQuestions = 0;
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Nombre de questions: 0');
+    // the render gives -1 to a template without a questions zone
+    component.nQuestions = -1;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Nombre de questions: 0');
   });
 
   it('a locked template is shown read-only, without the drawing tools', () => {
