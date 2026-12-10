@@ -76,10 +76,9 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
 
   private onTemplateRendered: SocketHandler;
 
-  /** The number of questions as shown: a dash while it is unknown, and 0 for
-   *  a template without a questions zone (rendered with -1 questions). */
+  /** The number of questions as shown: a dash while it is unknown. */
   get questionsLabel(): string {
-    return this.nQuestions === null ? '—' : String(Math.max(this.nQuestions, 0));
+    return this.nQuestions === null ? '—' : String(this.nQuestions);
   }
 
   ngOnDestroy(): void {
@@ -298,6 +297,9 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
         this.http.post<any>(`${SERVER_URL}templates/modify`, formdata).pipe(first()).subscribe(
             (data) => {
               this.disabled = true;
+              // the zones changed: the count is unknown until the render
+              this.templateService.setNQuestions(null);
+              this.nQuestions = null;
               this.showTemplateNotificationInfo();
                 // this.router.navigate(['/templates']);
             }

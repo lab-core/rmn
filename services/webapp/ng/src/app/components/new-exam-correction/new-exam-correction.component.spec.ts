@@ -578,12 +578,34 @@ describe('NewExamCorrectionComponent', () => {
     component.syncFrontTemplate();
     expect(component.nQuestions).toBe(0);
     expect(component.frontTemplateCountUnknown).toBeTrue();
+    expect(JSON.parse(localStorage.getItem('newTask')).nQuestions).toBe(0);  // saved
 
     // counted since: its questions are taken
     component.templates = [{ ...TEMPLATES[0] }, TEMPLATES[1]] as unknown as typeof component.templates;
     component.syncFrontTemplate();
     expect(component.frontTemplateCountUnknown).toBeFalse();
     expect(component.nQuestions).toBe(3);
+  });
+
+  it('an uncounted template\'s warning does not outlive it', async () => {
+    await create([{ ...TEMPLATES[0], n_questions: null },
+                  { ...TEMPLATES[1], rendering: true }], c => c.renderPollMs = 0);
+    selectFront();
+    expect(component.frontTemplateCountUnknown).toBeTrue();
+
+    // another template, still rendering: not the first one's warning
+    component.selectedFrontTemplate = 't2';
+    component.onQuestionIndexChange({ value: 't2', source: { id: 'mat-select-0' } } as never);
+    expect(component.frontTemplateRendering).toBeTrue();
+    expect(component.frontTemplateCountUnknown).toBeFalse();
+
+    // back to the uncounted one, which is then deleted: no warning for it
+    component.selectedFrontTemplate = 't1';
+    component.onQuestionIndexChange({ value: 't1', source: { id: 'mat-select-0' } } as never);
+    expect(component.frontTemplateCountUnknown).toBeTrue();
+    component.templates = [TEMPLATES[1]] as unknown as typeof component.templates;
+    component.syncFrontTemplate();
+    expect(component.frontTemplateCountUnknown).toBeFalse();
   });
 
   it('no template picked yet for the later pages counts as none', async () => {

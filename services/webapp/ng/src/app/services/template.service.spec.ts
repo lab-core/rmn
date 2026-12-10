@@ -39,6 +39,9 @@ describe('TemplateService', () => {
     expect(service.getNQuestions()).toBeNull();
     service.setNQuestions(0);
     expect(service.getNQuestions()).toBe(0);
+    // the render gives -1 to a template without a questions zone
+    service.setNQuestions(-1);
+    expect(service.getNQuestions()).toBe(0);
   });
 
   it('creates an object URL per rendered template and revokes the previous one', async () => {
