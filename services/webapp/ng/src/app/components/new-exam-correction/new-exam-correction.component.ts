@@ -54,6 +54,19 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   selectedFrontTemplateName: string = "";
   selectedRegularTemplate: string = "";
   readonly noLaterPagesTemplate = NO_LATER_PAGES_TEMPLATE;
+  /** Shown inline and when the task is refused: one wording for both. */
+  readonly noIdZoneMessage = "Le matricule ne peut être lu nulle part : aucun des deux templates "
+    + "n'a de zone d'identification. Ajoutez-en une, ou choisissez un template pour les pages "
+    + "suivantes qui en a une.";
+  /** The cover template's zones are being drawn by the executor: its number
+   *  of questions is the one of its previous zones until then. */
+  frontTemplateRendering = false;
+  /** How often the templates are fetched again while the cover template is
+   *  being rendered (a render takes a few seconds once an executor is up). */
+  renderPollMs = 3000;
+  private renderPoll: ReturnType<typeof setTimeout> = null;
+  // the page is left: a poll answered after that starts no other
+  private destroyed = false;
   disabled: boolean = false;
   uploading: boolean = false;
   statisticsForStudents: boolean = true;
@@ -136,6 +149,8 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
     }
     this.updateQuestionsCount();
     this.updateTotals();
+    // the templates may be in before the draft
+    this.syncFrontTemplate();
   }
 
   async loadDropbox(): Promise<void> {
@@ -170,6 +185,8 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   }
 
   async ngOnDestroy(): Promise<void> {
+    this.destroyed = true;
+    clearTimeout(this.renderPoll);
     this.saveTask();
   }
 
@@ -185,10 +202,78 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   onQuestionIndexChange(event: MatSelectChange): void {
     if (event.value) {
       const template = this.templates.find(t => t['template_id'] === event.value);
-      this.nQuestions = template["n_questions"];
       this.selectedFrontTemplateName = template["template_name"];
+      if (this.waitForRender(template)) {
+        return;  // the questions come once the template is rendered
+      }
+      this.nQuestions = template["n_questions"];
       this.updateQuestionsCount();
     }
+  }
+
+  /** Bring the number of questions in line with the cover template as it is
+   *  now. The draft kept the number from when it was saved: a template fixed
+   *  since (its questions zone redrawn) still showed its old error. A task
+   *  copied from another keeps the questions of that task, unless a template
+   *  picked since was waiting for its render.
+   *
+   *  While the template is being rendered its count is stale: the questions
+   *  of the draft are kept as they are, and taken from the template only once
+   *  it is rendered (then wiped if the count changed). */
+  syncFrontTemplate(): void {
+    const fromSource = this.sourceTask || this.route.snapshot.paramMap.get('from');
+    if (fromSource && !this.frontTemplateRendering) {
+      return;
+    }
+    const template = this.templates?.find(t => t['template_id'] === this.selectedFrontTemplate);
+    if (!template) {
+      this.waitForRender(null);
+      return;
+    }
+    this.selectedFrontTemplateName = template['template_name'];
+    if (this.waitForRender(template)) {
+      return;
+    }
+    // a template never rendered has no count: the draft's questions stay
+    if (typeof template['n_questions'] === 'number' && template['n_questions'] !== this.nQuestions) {
+      this.nQuestions = template['n_questions'];
+      this.updateQuestionsCount();
+      this.updateTotals();
+      this.saveTask();
+    }
+  }
+
+  /** Whether `template` is still being rendered; if so, the templates are
+   *  fetched again shortly (which syncs the questions once it is done). */
+  private waitForRender(template: object | null): boolean {
+    this.frontTemplateRendering = !!template?.['rendering'];
+    this.pollWhileRendering();
+    return this.frontTemplateRendering;
+  }
+
+  /** Fetch the templates again shortly while the cover template renders. */
+  private pollWhileRendering(): void {
+    clearTimeout(this.renderPoll);
+    this.renderPoll = null;
+    if (this.frontTemplateRendering && !this.destroyed) {
+      this.renderPoll = setTimeout(() => this.getTemplates(), this.renderPollMs);
+    }
+  }
+
+  /** Whether the matricule can be read somewhere: the cover template or the
+   *  later-pages one has an identification zone (a zone a template does not
+   *  have is not read: there is no default box). No template picked for the
+   *  later pages yet counts as none. A template listed without the field
+   *  (one of a shared task) is given the benefit of the doubt. */
+  matriculeIsRead(): boolean {
+    const hasIdZone = (id: string): boolean => {
+      const template = this.templates?.find(t => t['template_id'] === id);
+      return !template || template['has_matricule_box'] !== false;
+    };
+    const laterPages = !!this.selectedRegularTemplate
+      && this.selectedRegularTemplate !== NO_LATER_PAGES_TEMPLATE;
+    return (!!this.selectedFrontTemplate && hasIdZone(this.selectedFrontTemplate))
+      || (laterPages && hasIdZone(this.selectedRegularTemplate));
   }
 
   updateTotals() {
@@ -385,6 +470,7 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
       (data) => {
         this.templates = data['response'].filter((temp) => { return !temp.locked; });
         this.offerSourceTemplates();
+        this.syncFrontTemplate();
         if (this.templates.length === 0) {
           this.notifyService.showWarning("Veuillez créer un template avant de commencer une correction.", "Avertissement");
           this.disabled = true;
@@ -393,6 +479,10 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
           // this.selectedRegularTemplate = this.templates[0]['template_id'];
         }
 
+      },
+      () => {
+        // a poll lost to the network: ask again rather than stay "rendering"
+        this.pollWhileRendering();
       });
   }
 
@@ -634,6 +724,17 @@ export class NewExamCorrectionComponent implements OnInit, OnChanges, OnDestroy 
   async createTask() {
     if (this.checkDisabled()) {
       this.notifyService.showError("Assurez-vous de complêter toutes les étapes!", "ERREUR");
+    } else if (this.frontTemplateRendering) {
+      this.notifyService.showError(
+        "Le template de la page de garde est en cours de rendu : patientez quelques secondes.",
+        "ERREUR");
+    } else if (!this.matriculeIsRead()) {
+      this.notifyService.showError(this.noIdZoneMessage, "ERREUR");
+    } else if (this.correct && !(this.nQuestions > 0)) {
+      // no questions zone on the cover: no grade table to read or write in
+      this.notifyService.showError(
+        `Le template ${this.selectedFrontTemplateName} n'a pas de zone de questions : ajoutez-en une pour corriger.`,
+        "ERREUR");
     } else if (this.correct && this.incompleteQuestions().length > 0) {
       this.notifyService.showError(
         `Veuillez indiquer le nombre de pages et de points de ${this.incompleteQuestions().join(", ")}, ou ignorer la question.`,

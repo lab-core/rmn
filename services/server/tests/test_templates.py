@@ -105,6 +105,120 @@ def test_modify_updates_name_and_boxes_and_requeues_the_render(client, alice, ap
     assert client.post("/templates/modify", data=_auth(alice, template_id="t1")).status_code == 400
 
 
+_NO_ZONE = json.dumps({"x1": None, "x2": None, "y1": None, "y2": None})
+
+
+def test_modify_clears_an_erased_questions_zone(client, alice, app_module_fixture):
+    # the editor sends an erased zone as empty coordinates: the old box must
+    # go, or the render draws it again on the page
+    mongo = app_module_fixture.mongo
+    _template(mongo, "t1", "alice", "Mine", grade_box=[0.1, 0.9, 0.6, 0.9],
+              matricule_box=[0.2, 0.8, 0.1, 0.3])
+
+    resp = client.post(
+        "/templates/modify",
+        data=_auth(alice, template_id="t1", template_name="Mine",
+                   grade_box=_NO_ZONE,
+                   matricule_box=json.dumps({"x1": 20, "x2": 80, "y1": 10, "y2": 30})),
+    )
+
+    assert resp.status_code == 200
+    template = mongo["RMN"]["template"].find_one({"template_id": "t1"})
+    assert template["grade_box"] is None
+    assert template["matricule_box"] == pytest.approx([0.2, 0.8, 0.1, 0.3])
+
+
+def test_modify_refuses_a_template_without_any_zone(client, alice, app_module_fixture):
+    mongo = app_module_fixture.mongo
+    _template(mongo, "t1", "alice", "Mine", grade_box=[0.1, 0.9, 0.6, 0.9])
+    before = template_service.redis.lrange("job_queue", 0, -1)
+
+    resp = client.post(
+        "/templates/modify",
+        data=_auth(alice, template_id="t1", template_name="Mine",
+                   grade_box=_NO_ZONE, matricule_box=_NO_ZONE),
+    )
+
+    assert resp.status_code == 400
+    template = mongo["RMN"]["template"].find_one({"template_id": "t1"})
+    assert template["grade_box"] == [0.1, 0.9, 0.6, 0.9]
+    assert template_service.redis.lrange("job_queue", 0, -1) == before
+
+    # a rename keeps the zone it has
+    resp = client.post(
+        "/templates/modify",
+        data=_auth(alice, template_id="t1", template_name="Renamed"),
+    )
+    assert resp.status_code == 200
+
+
+def test_an_old_template_without_any_zone_can_still_be_renamed(
+        client, alice, app_module_fixture):
+    mongo = app_module_fixture.mongo
+    _template(mongo, "t1", "alice", "Old", grade_box=None, matricule_box=None)
+
+    resp = client.post(
+        "/templates/modify",
+        data=_auth(alice, template_id="t1", template_name="Renamed"),
+    )
+
+    assert resp.status_code == 200
+    template = mongo["RMN"]["template"].find_one({"template_id": "t1"})
+    assert template["template_name"] == "Renamed"
+
+
+def test_a_modified_template_is_rendering_until_the_executor_is_done(
+        client, alice, app_module_fixture):
+    # its number of questions is the one of its old zones until then
+    mongo = app_module_fixture.mongo
+    _template(mongo, "t1", "alice", "Mine", grade_box=[0.1, 0.9, 0.6, 0.9])
+
+    def rendering():
+        listing = client.post("/templates/user", data=_auth(alice))
+        templates = listing.get_json(force=True)["response"]
+        return {t["template_id"]: t["rendering"] for t in templates}
+
+    assert rendering() == {"t1": False}
+    client.post(
+        "/templates/modify",
+        data=_auth(alice, template_id="t1", template_name="Mine",
+                   grade_box=json.dumps({"x1": 10, "x2": 90, "y1": 50, "y2": 90})),
+    )
+    assert rendering() == {"t1": True}
+
+    # the executor clears it once rendered
+    mongo["RMN"]["template"].update_one(
+        {"template_id": "t1"}, {"$unset": {"render_queued_at": ""}})
+    assert rendering() == {"t1": False}
+
+
+def test_a_render_lost_for_too_long_is_not_waited_on_forever():
+    now = template_service.dt.datetime.now(template_service.dt.UTC)
+    recent = {"render_queued_at": now - template_service.dt.timedelta(minutes=1)}
+    lost = {"render_queued_at": now - template_service.RENDER_TIMEOUT
+            - template_service.dt.timedelta(minutes=1)}
+    # pymongo hands back naive UTC datetimes
+    naive = {"render_queued_at": now.replace(tzinfo=None)}
+
+    assert template_service.render_pending(recent)
+    assert not template_service.render_pending(lost)
+    assert template_service.render_pending(naive)
+    assert not template_service.render_pending({})
+
+
+def test_listing_says_whether_a_template_has_an_identification_zone(
+        client, alice, app_module_fixture):
+    mongo = app_module_fixture.mongo
+    _template(mongo, "t1", "alice", "With", matricule_box=[0.2, 0.8, 0.1, 0.3])
+    _template(mongo, "t2", "alice", "Without", matricule_box=None)
+
+    listing = client.post("/templates/user", data=_auth(alice))
+    templates = listing.get_json(force=True)["response"]
+
+    assert {t["template_name"]: t["has_matricule_box"] for t in templates} == {
+        "With": True, "Without": False}
+
+
 def test_modify_cannot_touch_another_users_template(client, alice, app_module_fixture):
     mongo = app_module_fixture.mongo
     _template(mongo, "t2", "bob", "Bobs")

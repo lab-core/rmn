@@ -5,6 +5,7 @@ from pathlib import Path
 from pypdf import PdfWriter, PdfReader
 from pdf2image import convert_from_path
 from werkzeug.utils import secure_filename
+import datetime as dt
 import uuid
 import os
 
@@ -16,6 +17,32 @@ from utils.clients import redis_client
 TEMP_FOLDER = Path(__file__).resolve().parent.joinpath("temp")
 
 redis = redis_client()
+
+# a render queued longer ago than this is taken as lost (an executor that
+# died on it): the template is not shown as being rendered forever
+RENDER_TIMEOUT = dt.timedelta(minutes=10)
+
+
+def render_pending(template: dict) -> bool:
+    """Whether the executor has not drawn ``template``'s zones yet.
+
+    Its ``n_questions`` is the one of its previous zones until then: the task
+    form waits for the render instead of taking it.
+
+    Args:
+        template: The template document.
+
+    Returns:
+        True while a render queued less than ``RENDER_TIMEOUT`` ago is not
+        done.
+    """
+    queued = template.get("render_queued_at")
+    if queued is None:
+        return False
+    if queued.tzinfo is None:  # pymongo hands back naive UTC datetimes
+        queued = queued.replace(tzinfo=dt.UTC)
+    return dt.datetime.now(dt.UTC) - queued < RENDER_TIMEOUT
+
 
 class TemplateService():
 
@@ -117,6 +144,10 @@ class TemplateService():
         if locked:
             template["src"] = request_form['src']
 
+        render = "grade_box" in request_form or "matricule_box" in request_form
+        if render:
+            template["render_queued_at"] = dt.datetime.now(dt.UTC)
+
         try:
             print(template)
             collection.insert_one(template)
@@ -124,7 +155,7 @@ class TemplateService():
             print(e)
             return f"Error: Failed to insert in MongoDB.", 500
 
-        if "grade_box" in request_form or "matricule_box" in request_form:
+        if render:
             redis.lpush("job_queue", json.dumps({"template_id": template_id}))
 
         temp = {
@@ -193,6 +224,8 @@ class TemplateService():
                 "template_name": template['template_name'],
                 "template_id": template['template_id'],
                 "n_questions": template.get('n_questions'),
+                "has_matricule_box": bool(template.get('matricule_box')),
+                "rendering": render_pending(template),
                 "locked": False
             }
             for template in templates
@@ -208,6 +241,8 @@ class TemplateService():
                     "template_name": template['template_name'],
                     "template_id": template['template_id'],
                     "n_questions": template.get('n_questions'),
+                    "has_matricule_box": bool(template.get('matricule_box')),
+                    "rendering": render_pending(template),
                     "locked": True,
                     "src_name": src_name
                 }
@@ -219,7 +254,8 @@ class TemplateService():
     # fields of a template document that belong to its row, not to its layout:
     # a copy gets its own
     _OWN_FIELDS = ("_id", "user_id", "template_id", "template_name", "template_file_id",
-                   "template_rendered_file_id", "locked", "copied_from")
+                   "template_rendered_file_id", "locked", "copied_from",
+                   "render_queued_at")
 
     @staticmethod
     def copy_for_user(template_id, user_id, db, storage):
@@ -288,12 +324,57 @@ class TemplateService():
                 TEMPLATE_DIR, f"{new_id}-rendered.png"
             )
             storage.copy_inside(rendered, template["template_rendered_file_id"])
+        render = "template_rendered_file_id" not in template and (
+            "grade_box" in template or "matricule_box" in template)
+        if render:
+            template["render_queued_at"] = dt.datetime.now(dt.UTC)
         collection.insert_one(template)
-        if "template_rendered_file_id" not in template and (
-                "grade_box" in template or "matricule_box" in template):
+        if render:
             # the source was never rendered: let the executor draw the boxes
             redis.lpush("job_queue", json.dumps({"template_id": new_id}))
         return new_id, name
+
+    @staticmethod
+    def task_zones_error(
+        db, front_template_id: str, regular_template_id: str | None, correcting: bool
+    ) -> str | None:
+        """Why a task on these templates would read nothing, None when fine.
+
+        A zone a template does not have is not read (the executor has no
+        default box any more): the matricule needs an identification zone on
+        the cover or on the later-pages template, and the correction needs
+        the questions zone of the cover. A template that cannot be found is
+        not judged here.
+
+        Args:
+            db: The RMN database.
+            front_template_id: The cover template.
+            regular_template_id: The later-pages template, None when the
+                later pages are not read.
+            correcting: Whether the task grades the copies.
+
+        Returns:
+            The reason, in French for the user; None when nothing is missing.
+        """
+        def find(template_id):
+            if not template_id:
+                return None
+            return db["template"].find_one(
+                {"template_id": template_id},
+                {"matricule_box": 1, "grade_box": 1, "template_name": 1},
+            )
+
+        front = find(front_template_id)
+        regular = find(regular_template_id)
+        if front is None or (regular_template_id and regular is None):
+            return None
+        if not front.get("matricule_box") and not (regular or {}).get("matricule_box"):
+            return ("le matricule ne peut être lu nulle part : aucun des templates "
+                    "n'a de zone d'identification.")
+        if correcting and not front.get("grade_box"):
+            return (f"le template {front.get('template_name', '')} n'a pas de zone "
+                    "de questions : ajoutez-en une pour corriger.")
+        return None
 
     @staticmethod
     def readable_by(template_id, user_id):
@@ -435,13 +516,37 @@ class TemplateService():
 
         collection = db["template"]
 
+        # scoped to the owner, so another user's template matches nothing:
+        # that used to answer "OK" and still queue a render of it
+        current = collection.find_one({"template_id": template_id, "user_id": user_id})
+        if current is None:
+            return Response(
+                response=json.dumps({"response": "Error: template not found."}),
+                status=404,
+            )
+
+        # a template without any zone reads nothing: the recogniser fell back
+        # on default boxes that have nothing to do with the uploaded page. Only
+        # checked when zones are sent: an old template without any must still
+        # be renamed
+        boxes = {**current, **update_fields}
+        zones_sent = "matricule_box" in request_form or "grade_box" in request_form
+        if zones_sent and not boxes.get("matricule_box") and not boxes.get("grade_box"):
+            return Response(
+                response=json.dumps({
+                    "response": "Error: a template needs an identification "
+                                "or a questions zone."
+                }),
+                status=400,
+            )
+        # its number of questions is stale until the executor drew the zones
+        update_fields["render_queued_at"] = dt.datetime.now(dt.UTC)
+
         result = collection.update_one(
             {"template_id": template_id, "user_id": user_id},
             {
                 "$set": update_fields
             })
-        # scoped to the owner, so another user's template matches nothing:
-        # that used to answer "OK" and still queue a render of it
         if result.matched_count == 0:
             return Response(response=json.dumps({"response": "Error: template not found."}), status=404)
 

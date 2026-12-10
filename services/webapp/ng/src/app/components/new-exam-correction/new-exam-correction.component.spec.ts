@@ -452,7 +452,7 @@ describe('NewExamCorrectionComponent', () => {
       name: 'Draft', frontTemplate: 't1', regularTemplate: 't2', nQuestions: 2,
       nPages: { Q1: 2, Q2: 0 }, maxPoints: { Q1: 5, Q2: 0 }, bonus: { Q1: true }, ignored: { Q2: true }, stats: true,
     }));
-    await create();
+    await create([{ ...TEMPLATES[0], n_questions: 2 }, TEMPLATES[1]]);
     expect(component.questionKeys).toEqual(['Q1', 'Q2']);
     expect(component.nPagesPerQuestion.get('Q1')).toBe(2);
     expect(component.bonusEnabledMap.get('Q1')).toBeTrue();
@@ -460,6 +460,154 @@ describe('NewExamCorrectionComponent', () => {
     expect(component.totalPages).toBe(2);
     expect(component.totalPoints).toBe(0);  // Q1 is a bonus
     expect(component.incompleteQuestions()).toEqual([]);
+  });
+
+  it('takes the number of questions of the cover template as it is now, not the draft', async () => {
+    // the draft was saved while the template had no questions zone; it was
+    // fixed since: its error must not stay on the form
+    localStorage.setItem('newTask', JSON.stringify({
+      name: 'Draft', frontTemplate: 't1', regularTemplate: 't2', nQuestions: -1,
+      nPages: {}, maxPoints: {}, bonus: {}, ignored: {}, stats: false,
+    }));
+    await create();
+    expect(component.nQuestions).toBe(3);
+    expect(component.questionKeys).toEqual(['Q1', 'Q2', 'Q3']);
+    expect(component.selectedFrontTemplateName).toBe('Front');
+    expect(JSON.parse(localStorage.getItem('newTask')).nQuestions).toBe(3);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.q-alert')).toBeNull();
+  });
+
+  it('waits for the render of the cover template before taking its questions', async () => {
+    // the template was just modified: its count (2) is the one of its old
+    // zones, the draft's questions are kept until the render is done
+    localStorage.setItem('newTask', JSON.stringify({
+      name: 'Draft', frontTemplate: 't1', regularTemplate: 't2', nQuestions: 3,
+      nPages: { Q1: 2 }, maxPoints: { Q1: 5 }, bonus: {}, ignored: {}, stats: false,
+    }));
+    await create([{ ...TEMPLATES[0], n_questions: 2, rendering: true }, TEMPLATES[1]],
+                 c => c.renderPollMs = 0);
+    expect(component.frontTemplateRendering).toBeTrue();
+    expect(component.nQuestions).toBe(3);
+    expect(component.nPagesPerQuestion.get('Q1')).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('Rendu du template Front en cours');
+    expect(fixture.nativeElement.querySelector('.q-alert')).toBeNull();
+
+    component.taskName = 'Quiz';
+    component.csvName = 'notes.csv';
+    component.csvs = [new File([''], 'notes.csv')];
+    await component.createTask();
+    expect(notification.showError).toHaveBeenCalledWith(jasmine.stringContaining('en cours de rendu'), 'ERREUR');
+    expect(tasks.addTask).not.toHaveBeenCalled();
+
+    // asked again shortly: still rendering, then done with 4 questions
+    http.expectOne('/api/templates/user').flush(
+      { response: [{ ...TEMPLATES[0], n_questions: 2, rendering: true }, TEMPLATES[1]] });
+    await settle();
+    expect(component.nQuestions).toBe(3);
+    http.expectOne('/api/templates/user').flush(
+      { response: [{ ...TEMPLATES[0], n_questions: 4, rendering: false }, TEMPLATES[1]] });
+    await settle();
+    expect(component.frontTemplateRendering).toBeFalse();
+    expect(component.nQuestions).toBe(4);
+    expect(component.questionKeys).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    http.expectNone('/api/templates/user');  // no more polling
+  });
+
+  it('a template picked while it renders gets its questions once rendered', async () => {
+    await create([{ ...TEMPLATES[0], rendering: true }, TEMPLATES[1]], c => c.renderPollMs = 0);
+    selectFront();
+    expect(component.frontTemplateRendering).toBeTrue();
+    expect(component.questionKeys).toEqual([]);
+    await settle();
+    http.expectOne('/api/templates/user').flush({ response: TEMPLATES });
+    await settle();
+    expect(component.frontTemplateRendering).toBeFalse();
+    expect(component.questionKeys).toEqual(['Q1', 'Q2', 'Q3']);
+  });
+
+  it('a failed poll asks again, leaving the page stops the polling', async () => {
+    const rendering = [{ ...TEMPLATES[0], rendering: true }, TEMPLATES[1]];
+    localStorage.setItem('newTask', JSON.stringify({ name: 'Draft', frontTemplate: 't1', nQuestions: 3 }));
+    await create(rendering, c => c.renderPollMs = 0);
+    await settle();
+    http.expectOne('/api/templates/user').flush('down', { status: 502, statusText: 'Bad Gateway' });
+    await settle();
+    expect(component.frontTemplateRendering).toBeTrue();
+
+    // asked again; the user leaves before the answer: no poll after it
+    const pending = http.expectOne('/api/templates/user');
+    component.ngOnDestroy();
+    pending.flush({ response: rendering });
+    await settle();
+    http.expectNone('/api/templates/user');
+  });
+
+  it('a template never rendered leaves the draft questions alone', async () => {
+    localStorage.setItem('newTask', JSON.stringify({
+      name: 'Draft', frontTemplate: 't1', nQuestions: 2, nPages: { Q1: 2 }, maxPoints: { Q1: 5 },
+    }));
+    await create([{ ...TEMPLATES[0], n_questions: null }, TEMPLATES[1]]);
+    expect(component.nQuestions).toBe(2);
+    expect(component.nPagesPerQuestion.get('Q1')).toBe(2);
+  });
+
+  it('no template picked yet for the later pages counts as none', async () => {
+    await create([{ ...TEMPLATES[0], has_matricule_box: false }, TEMPLATES[1]]);
+    selectFront();
+    component.selectedRegularTemplate = undefined;
+    expect(component.matriculeIsRead()).toBeFalse();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain("aucun des deux templates");
+  });
+
+  it('a later-pages template without identification zone reads nothing either', async () => {
+    await create([{ ...TEMPLATES[0], has_matricule_box: false },
+                  { ...TEMPLATES[1], has_matricule_box: false }]);
+    selectFront();
+    component.selectedRegularTemplate = 't2';
+    expect(component.matriculeIsRead()).toBeFalse();
+  });
+
+  it('refuses to correct with a cover template without questions zone', async () => {
+    await create([{ ...TEMPLATES[0], n_questions: -1 }, TEMPLATES[1]]);
+    component.taskName = 'Quiz';
+    component.csvName = 'notes.csv';
+    component.csvs = [new File([''], 'notes.csv')];
+    component.selectedRegularTemplate = 't2';
+    selectFront();
+    await component.createTask();
+    expect(notification.showError).toHaveBeenCalledWith(
+      jasmine.stringContaining("Front n'a pas de zone de questions"), 'ERREUR');
+    expect(tasks.addTask).not.toHaveBeenCalled();
+
+    // identifying the copies only: fine
+    component.correct = false;
+    await component.createTask();
+    expect(tasks.addTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a cover without identification zone when the later pages are not read', async () => {
+    await create([{ ...TEMPLATES[0], has_matricule_box: false }, TEMPLATES[1]]);
+    component.taskName = 'Quiz';
+    component.csvName = 'notes.csv';
+    component.csvs = [new File([''], 'notes.csv')];
+    component.correct = false;
+    selectFront();
+    component.selectedRegularTemplate = component.noLaterPagesTemplate;
+    fixture.detectChanges();
+    expect(component.matriculeIsRead()).toBeFalse();
+
+    await component.createTask();
+    expect(notification.showError).toHaveBeenCalledWith(
+      jasmine.stringContaining("aucun des deux templates"), 'ERREUR');
+    expect(tasks.addTask).not.toHaveBeenCalled();
+
+    // the later pages hold the matricule: fine
+    component.selectedRegularTemplate = 't2';
+    expect(component.matriculeIsRead()).toBeTrue();
+    await component.createTask();
+    expect(tasks.addTask).toHaveBeenCalledTimes(1);
   });
 
   it('lets only letters, digits, dashes and spaces into the suffix', async () => {

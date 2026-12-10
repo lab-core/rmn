@@ -367,3 +367,16 @@ def test_without_a_template_for_the_later_pages_only_the_cover_is_read(classifie
         pages, SPEC["matricule_box"], None, classifier, [], separate_box=True)
     assert found == case["matricule"]
     assert pages.read == {0}
+
+
+def test_a_cover_without_identification_zone_is_skipped_for_the_later_pages(classifier):
+    # the cover template has no identification zone: the cover is not read
+    # (its digits used to be mixed with the later pages'), the next page is
+    case = next(c for c in SPEC["matricules"] if not c.get("known_miss"))
+    blank = np.full(tuple(reversed(SPEC["page_shape"])), 255, np.uint8)
+    pages = _ReadPages([blank, later_page_with(case["file"])])
+    found, id_box, _index = recognize.find_matricule(
+        pages, None, LATER_PAGE_BOX, classifier, [], separate_box=True)
+    assert found == case["matricule"]
+    assert id_box is None
+    assert 0 not in pages.read
