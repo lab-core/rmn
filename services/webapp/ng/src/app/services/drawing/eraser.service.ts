@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { RectangleService } from './rectangle.service';
+import { RectangleService, noZone } from './rectangle.service';
 
 @Injectable({
   providedIn: 'root'
@@ -31,12 +31,10 @@ export class EraserService {
     const svgElement = event.target as SVGGraphicsElement;
     if(svgElement === this.indentificationRect){
       svgElement.remove();
-      const nullCoords = {x1:null, x2:null, y1:null, y2:null};
-      this.rectangleService.setIdentificationRectCoords(nullCoords);
+      this.rectangleService.setIdentificationRectCoords(noZone());
     }else if (svgElement === this.questionsRect){
       svgElement.remove();
-      const nullCoords = {x1:null, x2:null, y1:null, y2:null};
-      this.rectangleService.setquestionsRectCoords(nullCoords);
+      this.rectangleService.setquestionsRectCoords(noZone());
     }
   }
 

@@ -67,14 +67,59 @@ describe('RectangleService', () => {
   it('a new drawing replaces the previous box of the same kind', () => {
     service.init();
     service.mouseDown({ offsetX: 0, offsetY: 0 } as MouseEvent, true);
-    service.mouseMove({ offsetX: 10, offsetY: 10 } as MouseEvent, true);
+    service.mouseMove({ offsetX: 30, offsetY: 30 } as MouseEvent, true);
     service.mouseUp({} as MouseEvent, true);
     service.mouseDown({ offsetX: 20, offsetY: 20 } as MouseEvent, true);
-    service.mouseMove({ offsetX: 40, offsetY: 40 } as MouseEvent, true);
+    service.mouseMove({ offsetX: 60, offsetY: 60 } as MouseEvent, true);
     service.mouseUp({} as MouseEvent, true);
 
     expect(svg.querySelectorAll('#identification').length).toBe(1);
-    expect(service.getIdentificationRectCoords()).toEqual({ x1: 10, x2: 20, y1: 20, y2: 40 });
+    expect(service.getIdentificationRectCoords()).toEqual({ x1: 10, x2: 30, y1: 20, y2: 60 });
+  });
+
+  it('draws towards the top left as well, within the container', () => {
+    service.init();
+    service.mouseDown({ offsetX: 120, offsetY: 60 } as MouseEvent, true);
+    service.mouseMove({ offsetX: -30, offsetY: 10 } as MouseEvent, true);
+    service.mouseUp({} as MouseEvent, true);
+
+    const rect = svg.querySelector('#identification');
+    expect(['x', 'y', 'width', 'height'].map(a => rect.getAttribute(a))).toEqual(['0', '10', '120', '50']);
+    expect(rect.getAttribute('fill-opacity')).toBe('0.08');
+    expect(service.getIdentificationRectCoords()).toEqual({ x1: 0, x2: 60, y1: 10, y2: 60 });
+  });
+
+  it('a tap moving a few pixels keeps the zone in place', () => {
+    service.init();
+    service.mouseDown({ offsetX: 20, offsetY: 10 } as MouseEvent, true);
+    service.mouseMove({ offsetX: 120, offsetY: 60 } as MouseEvent, true);
+    service.mouseUp({} as MouseEvent, true);
+    const before = service.getIdentificationRectCoords();
+
+    // a pen or a finger: pointermove fires for a 2 px slip
+    service.mouseDown({ offsetX: 50, offsetY: 50 } as MouseEvent, true);
+    service.mouseMove({ offsetX: 52, offsetY: 51 } as MouseEvent, true);
+    service.mouseUp({} as MouseEvent, true);
+    expect(svg.querySelectorAll('#identification').length).toBe(1);
+    expect(service.getIdentificationRectCoords()).toEqual(before);
+  });
+
+  it('a zone shrunk below the smallest size once drawn keeps that size', () => {
+    service.init();
+    service.mouseDown({ offsetX: 190, offsetY: 90 } as MouseEvent, true);
+    service.mouseMove({ offsetX: 150, offsetY: 50 } as MouseEvent, true);
+    service.mouseMove({ offsetX: 185, offsetY: 88 } as MouseEvent, true);
+    service.mouseUp({} as MouseEvent, true);
+    const rect = svg.querySelector('#identification');
+    // 18 px, within the 200x100 page
+    expect(['x', 'y', 'width', 'height'].map(a => rect.getAttribute(a))).toEqual(['182', '82', '18', '18']);
+  });
+
+  it('a zone that is not drawn gets no box', () => {
+    service.setquestionsRectCoords({ x1: 50, x2: 100, y1: 0, y2: 50 });
+    service.initExistingRects();
+    expect(svg.querySelector('#identification')).toBeNull();
+    expect(svg.querySelector('#questions')).not.toBeNull();
   });
 
   it('moving without a button down draws nothing', () => {

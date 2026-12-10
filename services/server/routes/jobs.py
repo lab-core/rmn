@@ -123,8 +123,9 @@ def evaluate(user_id):
     Form fields: the templates, the per-question pages, points and bonus, the
     name and the switches (``matricule_on_later_pages`` "false": no template
     for the later pages, the matricule is read on the cover page only);
-    files: ``zip_file`` (the copies) and ``notes_csv_file`` (the Moodle
-    export).
+    files: ``zip_file`` (the copies, optional: without it the task gets an
+    empty zip and the copies come later) and ``notes_csv_file`` (the Moodle
+    export, required).
 
     ``notes_csv_file`` may be given several times, one Moodle export per
     assignment: the task keeps them in one csv and splits its notes and
@@ -218,20 +219,19 @@ def evaluate(user_id):
 
     if not request.files and not source_job_id:
         return Response(
-            response=json.dumps({"response": "Error: No files provided."}),
+            response=json.dumps({"response": "Error: aucun fichier n'a été reçu."}),
             status=400,
         )
 
-    inherited = {
-        "notes_csv_file": source_csv is not None,
-        "zip_file": bool(source_zips or source_copies),
-    }
-    for file_field in ("notes_csv_file", "zip_file"):
-        if file_field not in request.files and not inherited[file_field]:
-            return Response(
-                response=json.dumps({"response": f"Error: {file_field} not provided."}),
-                status=400,
-            )
+    # the class list is required; the copies are not: a task created without
+    # them gets an empty zip, as the webapp sends one (the copies come later)
+    if "notes_csv_file" not in request.files and source_csv is None:
+        return Response(
+            response=json.dumps(
+                {"response": "Error: la liste de classe (csv) n'a pas été reçue."}
+            ),
+            status=400,
+        )
 
     # several Moodle exports, one per assignment: read now, so that a student
     # found in two of them is asked about before anything is created
@@ -245,6 +245,13 @@ def evaluate(user_id):
             error = duplicates_answer(class_lists, assignments)
         if error is not None:
             return error
+    elif csv_uploads:
+        # read now as well: a csv without a Matricule column used to create
+        # the task, which then failed in the executor
+        _, error = read_uploads(csv_uploads)
+        if error is not None:
+            return error
+        csv_uploads[0].stream.seek(0)
 
     front_template_id = str(request_form["front_template_id"])
     regular_template_id = str(request_form["regular_template_id"])
@@ -357,12 +364,17 @@ def evaluate(user_id):
     except Exception as e:
         print(e)
         return Response(
-            response=json.dumps({"response": "Error: Failed to insert in MongoDB."}),
+            response=json.dumps(
+                {"response": "Error: la tâche n'a pas pu être enregistrée "
+                 "dans la base de données."}
+            ),
             status=500,
         )
 
     if not os.path.exists(TEMP_FOLDER):
         os.makedirs(TEMP_FOLDER)
+    # what was being stored when it failed: the answer names it
+    step = "l'enregistrement de la liste de classe"
     try:
         # only for a zip with a folder for each student
         if source_csv:
@@ -376,6 +388,7 @@ def evaluate(user_id):
             notes_csv_file.save(FileIO(notes_csv_file_name, "wb"))
             save_csv(str(notes_csv_file_name), notes_file_id)
 
+        step = "l'enregistrement des copies"
         if source_zips:
             # copied, not shared: deleting either task must take only its own
             # files, and the executor extracts each task's zips into its tree
@@ -387,6 +400,13 @@ def evaluate(user_id):
             zip_stored_copies(
                 source_copies, os.path.join("zips", job_id, f"{uuid.uuid4()}.zip")
             )
+        elif "zip_file" not in request.files:
+            # no copies: an empty zip, what the executor gets from the webapp
+            empty_zip = storage.abs_path(
+                os.path.join("zips", job_id, f"{uuid.uuid4()}.zip")
+            )
+            os.makedirs(os.path.dirname(empty_zip), exist_ok=True)
+            zipfile.ZipFile(empty_zip, "w").close()
         else:
             zip_file = request.files.get("zip_file")
             random_id = uuid.uuid4()
@@ -403,7 +423,13 @@ def evaluate(user_id):
         print(e)
         # no orphan: a SPLIT job without files would sit in the history forever
         collection.delete_one({"job_id": job_id})
-        return Response(response=json.dumps({"response": "Error: Failed to download files."}), status=500)
+        return Response(
+            response=json.dumps(
+                {"response": f"Error: échec de {step} sur le serveur "
+                 f"({type(e).__name__}: {e})."}
+            ),
+            status=500,
+        )
 
     # add to Redis Queue
     redis.rpush("job_queue", json.dumps({"job_id": job["job_id"]}))

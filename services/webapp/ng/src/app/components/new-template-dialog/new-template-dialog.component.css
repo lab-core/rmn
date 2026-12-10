@@ -10,7 +10,10 @@
 .upload-container {
     width: 90%;
     margin-left: 5%;
-    border: 2px dashed #000;
+    border: 2px dashed var(--rmn-border);
+    border-radius: var(--rmn-radius-lg);
+    background-color: var(--rmn-surface-alt);
+    transition: border-color 0.15s, background-color 0.15s;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -28,14 +31,15 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    color: #666;
+    color: var(--rmn-muted);
     font-size: 16px;
     padding: 10px;
     box-sizing: border-box;
 }
 
-.upload-drop-zone:hover {
-    background: #f0f0f0;
+.upload-container:hover {
+    border-color: var(--rmn-primary);
+    background-color: color-mix(in srgb, var(--rmn-primary) 5%, #ffffff);
 }
 
 .label-help {
@@ -44,22 +48,43 @@
 }
 
 .label-box {
-  color: #000000;
+  color: var(--rmn-text);
+}
+
+/* the page number: a field of the side panel's kind */
+.num-pages-container input {
+  width: 120px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 15px;
+  text-align: center;
+  color: var(--rmn-text);
+  border: 1px solid var(--rmn-border);
+  border-radius: var(--rmn-radius);
+  background-color: #f7f8fa;
+}
+
+.num-pages-container input:focus {
+  outline: none;
+  border-color: var(--rmn-primary);
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rmn-primary) 15%, transparent);
 }
 
 .get-document-button {
     height: 15%;
     width: 30%;
     border: none;
-    border-radius: 3%/12%;
-    background-color: #007cbb;
+    border-radius: var(--rmn-radius);
+    background-color: var(--rmn-secondary);
     color: #ffffff;
     font-size: 15px;
 }
 
 .get-document-button:hover {
     cursor: pointer;
-    transform: scale(1.05,1.05);
+    filter: brightness(1.08);
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 .num-pages-container {
@@ -73,24 +98,26 @@
 }
 
 .page-warning {
-  color: red;
+  color: var(--rmn-danger);
   font-size: 15px;
 }
 
 
 .confirm-document-button {
-    height: 10%;
+    height: 44px;
     width: 30%;
+    min-width: 160px;
     border: none;
-    border-radius: 3%/12%;
-    background-color: #00bb64;
+    border-radius: var(--rmn-radius);
+    background-color: var(--rmn-primary);
     color: #ffffff;
     font-size: 15px;
 }
 
 .confirm-document-button:hover {
     cursor: pointer;
-    transform: scale(1.05,1.05);
+    filter: brightness(1.08);
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 #file-input {

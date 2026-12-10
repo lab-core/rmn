@@ -443,3 +443,31 @@ def test_an_unknown_list_or_another_users_task_is_404(
     )
     resp = client.post("/jobs/class_lists/download", data={"token": alice, "name": "A"})
     assert resp.status_code == 400
+
+
+# -------------------------------------------------------- a single list ---
+def test_a_single_list_without_matricule_is_refused_with_the_reason(
+    client, alice, jobs
+):
+    resp = _evaluate(
+        client,
+        alice,
+        _files(("notes.csv", b"Identifiant,Nom complet,Note\nP1,Alice A,\n")),
+    )
+
+    assert resp.status_code == 400
+    assert "n'a pas de colonne Matricule" in resp.get_json(force=True)["response"]
+    assert jobs.count_documents({}) == 0
+
+
+def test_a_single_latin1_list_is_stored_in_utf8(client, alice, jobs, storage_root):
+    latin1 = "Identifiant;Prénom;Matricule;Note\nP1;Élodie;0123456;\n".encode(
+        "cp1252"
+    )
+
+    resp = _evaluate(client, alice, _files(("notes.csv", latin1)))
+
+    assert resp.status_code == 200, resp.data
+    job = jobs.find_one({"user_id": "alice"})
+    rows = _rows(storage_root / job["notes_file_id"])
+    assert [(r["Prénom"], r["Matricule"]) for r in rows] == [("Élodie", "0123456")]

@@ -1,88 +1,100 @@
 import { Injectable } from '@angular/core';
-import { RectangleService } from './rectangle.service';
+import { MIN_ZONE_SIZE, clamp, svgPoint, zoneColor } from './drawing-utils';
+import { RectangleService, toPercent } from './rectangle.service';
 
+/** The sides each handle moves. The four in the middle of the sides keep
+ *  their historical ids (circleX1: top, circleX2: bottom, circleY1: left,
+ *  circleY2: right); the corners move two sides at once. */
+const HANDLES: Record<string, { top?: true; bottom?: true; left?: true; right?: true; cursor: string }> = {
+  circleX1: { top: true, cursor: 'ns-resize' },
+  circleX2: { bottom: true, cursor: 'ns-resize' },
+  circleY1: { left: true, cursor: 'ew-resize' },
+  circleY2: { right: true, cursor: 'ew-resize' },
+  circleNW: { top: true, left: true, cursor: 'nwse-resize' },
+  circleSE: { bottom: true, right: true, cursor: 'nwse-resize' },
+  circleNE: { top: true, right: true, cursor: 'nesw-resize' },
+  circleSW: { bottom: true, left: true, cursor: 'nesw-resize' },
+};
+
+interface Box { x: number; y: number; width: number; height: number; }
+
+/** The selection tool of the template editor: moves a zone, or resizes it
+ *  from the handles on its sides and corners, always within the page. */
 @Injectable({
   providedIn: 'root'
 })
 export class SelectionService {
-  svgContainer : SVGGraphicsElement;
-  selectedRect : SVGGraphicsElement;
+  svgContainer: SVGGraphicsElement;
+  selectedRect: SVGGraphicsElement;
 
-  selectedCircle : SVGGraphicsElement;
+  selectedCircle: SVGGraphicsElement;
 
-  rectOffsetX : number;
-  rectOffsetY : number;
+  rectOffsetX: number;
+  rectOffsetY: number;
 
-  constructor(private rectangleService : RectangleService) { }
+  constructor(private rectangleService: RectangleService) { }
 
-  init(){
+  init() {
     this.svgContainer = document.querySelector('#svg');
-    this.svgContainer.setAttribute( 'cursor', 'default');
+    this.svgContainer.setAttribute('cursor', 'default');
 
     this.selectedRect = null;
     this.selectedCircle = null;
 
-    const indentificationRect = document.querySelector('#identification');
-    if(indentificationRect !== null){
-      indentificationRect.setAttribute( 'cursor', 'grab');
-
-      this.createControlPoints(indentificationRect, 'identification');
-    }
-
-    const questionsRect = document.querySelector('#questions');
-    if(questionsRect !== null){
-      questionsRect.setAttribute( 'cursor', 'grab');
-
-      this.createControlPoints(questionsRect, 'questions');
+    this.deleteControlPoints();
+    for (const id of ['identification', 'questions']) {
+      const rect = document.getElementById(id);
+      if (rect !== null) {
+        rect.setAttribute('cursor', 'grab');
+        this.createControlPoints(rect, id);
+      }
     }
   }
 
-  
-  mouseDown(event: MouseEvent): void  {
+  mouseDown(event: MouseEvent): void {
     const selectedElement = event.target as SVGGraphicsElement;
-    if (selectedElement.tagName === 'rect'){
+    if (selectedElement.tagName === 'rect') {
       this.selectedRect = selectedElement;
-      this.selectedRect.setAttribute( 'cursor', 'grabbing');
-
-      const rectX = Number(this.selectedRect.getAttribute('x'));
-      const rectY = Number(this.selectedRect.getAttribute('y'));
-
-      this.rectOffsetX = event.offsetX - rectX;
-      this.rectOffsetY = event.offsetY - rectY;
-    }else if (selectedElement.tagName === 'circle'){
+      this.selectedRect.setAttribute('cursor', 'grabbing');
+      const p = svgPoint(event, this.svgContainer);
+      const box = this.box(this.selectedRect);
+      this.rectOffsetX = p.x - box.x;
+      this.rectOffsetY = p.y - box.y;
+    } else if (selectedElement.tagName === 'circle') {
       this.selectedCircle = selectedElement;
-      const assignedRect = '#' + this.selectedCircle.getAttribute('id').split('-')[0];
-      this.selectedRect = document.querySelector(assignedRect);
+      const assignedRect = this.selectedCircle.getAttribute('id').split('-')[0];
+      this.selectedRect = document.getElementById(assignedRect) as unknown as SVGGraphicsElement;
     }
   }
 
-  mouseMove(event: MouseEvent): void  {
+  mouseMove(event: MouseEvent): void {
     if (this.selectedRect && this.selectedCircle == null) {
       event.preventDefault();
-      this.selectedRect.setAttributeNS(null, "x", (event.offsetX - this.rectOffsetX).toString());
-      this.selectedRect.setAttributeNS(null, "y", (event.offsetY - this.rectOffsetY).toString());
-      this.moveControlPoints(this.selectedRect,(event.offsetX - this.rectOffsetX),(event.offsetY - this.rectOffsetY), false, false);
-    }else if(this.selectedCircle && this.selectedRect){
+      const p = svgPoint(event, this.svgContainer);
+      const box = this.box(this.selectedRect);
+      // within the page while it moves, not only once dropped
+      box.x = this.fit(p.x - this.rectOffsetX, this.svgContainer.clientWidth - box.width);
+      box.y = this.fit(p.y - this.rectOffsetY, this.svgContainer.clientHeight - box.height);
+      this.setBox(this.selectedRect, box);
+    } else if (this.selectedCircle && this.selectedRect) {
       this.scaleControlPoints(event);
     }
-  } 
+  }
 
   mouseUp(event: MouseEvent): void {
     if (!this.selectedRect) {
       return;  // a click on the empty svg selects nothing
     }
-    this.selectedRect.setAttribute( 'cursor', 'grab');
-
+    this.selectedRect.setAttribute('cursor', 'grab');
     this.checkForOutOfBounds();
-
     this.updatedRectCoords();
     this.selectedRect = null;
     this.selectedCircle = null;
   }
 
   mouseLeave(event: MouseEvent): void {
-    if(this.selectedRect !== null){
-      this.selectedRect.setAttribute( 'cursor', 'grab');
+    if (this.selectedRect) {
+      this.selectedRect.setAttribute('cursor', 'grab');
       this.checkForOutOfBounds();
       this.updatedRectCoords();
     }
@@ -90,190 +102,126 @@ export class SelectionService {
     this.selectedCircle = null;
   }
 
-
-
-  createControlPoints(rectangle : Element, type : string){
-    const controlPointsCoords = {};
-
-    //circle placed at half the rect width on top
-    let circleX = Number(rectangle.getAttribute('x')) + (Number(rectangle.getAttribute('width'))/2);
-    let circleY = Number(rectangle.getAttribute('y'));
-    let id = type + '-' + 'circleX1';
-    controlPointsCoords[id] = [circleX, circleY];
-
-    //circle placed at half the rect width on bottom
-    circleX = Number(rectangle.getAttribute('x')) + (Number(rectangle.getAttribute('width'))/2);
-    circleY = Number(rectangle.getAttribute('y')) + Number(rectangle.getAttribute('height'));
-    id = type + '-' + 'circleX2';
-    controlPointsCoords[id] = [circleX, circleY];
-
-    //circle placed at half the rect height on left
-    circleX = Number(rectangle.getAttribute('x'));
-    circleY = Number(rectangle.getAttribute('y')) + (Number(rectangle.getAttribute('height'))/2);
-    id = type + '-' + 'circleY1';
-    controlPointsCoords[id] = [circleX, circleY];
-
-    //circle placed at half the rect height on right
-    circleX = Number(rectangle.getAttribute('x')) + Number(rectangle.getAttribute('width'));
-    circleY = Number(rectangle.getAttribute('y')) + (Number(rectangle.getAttribute('height'))/2);
-    id = type + '-' + 'circleY2';
-    controlPointsCoords[id] = [circleX, circleY];
-
-    Object.keys(controlPointsCoords).forEach(key=>{
+  /** A handle on each side and each corner of `rectangle`. */
+  createControlPoints(rectangle: Element, type: string) {
+    for (const [name, handle] of Object.entries(HANDLES)) {
       const svgCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      svgCircle.setAttribute('cx', controlPointsCoords[key][0].toString());
-      svgCircle.setAttribute( 'cy', controlPointsCoords[key][1].toString());
-      svgCircle.setAttribute( 'r', "7");
-      svgCircle.setAttribute( 'stroke', "#000000");
-      svgCircle.setAttribute( 'stroke-width', '3');
-      svgCircle.setAttribute( 'fill', "#ffffff");
-      if(key.includes('X')){
-        svgCircle.setAttribute( 'cursor', 'ns-resize');
-      }else{
-        svgCircle.setAttribute( 'cursor', 'ew-resize');
-      }
-
-      svgCircle.setAttribute( 'id', key);
-
+      svgCircle.setAttribute('id', `${type}-${name}`);
+      svgCircle.setAttribute('r', '6');
+      svgCircle.setAttribute('stroke', zoneColor(type));
+      svgCircle.setAttribute('stroke-width', '2');
+      svgCircle.setAttribute('fill', '#ffffff');
+      svgCircle.setAttribute('cursor', handle.cursor);
       this.svgContainer.appendChild(svgCircle);
-    })
-
+    }
+    this.placeHandles(rectangle);
   }
 
-
-  moveControlPoints(rectangle : SVGGraphicsElement, coordX : number, coordY : number, scalingX2 : boolean, scalingY2 : boolean){
-    const controlPointsCoords = {};
-    const type = rectangle.getAttribute('id')
-
-    //circle placed at half the rect width on top
-    let circleX = coordX + (Number(rectangle.getAttribute('width'))/2);
-    let circleY = coordY;
-    let id = type + '-' + 'circleX1';
-    controlPointsCoords[id] = [circleX, circleY];
-
-    //circle placed at half the rect width on bottom
-    if(!scalingX2){
-      circleX = coordX + (Number(rectangle.getAttribute('width'))/2);
-      circleY = coordY + Number(rectangle.getAttribute('height'));
-      id = type + '-' + 'circleX2';
-      controlPointsCoords[id] = [circleX, circleY];
+  /** Resize the selected zone from the handle held: the sides it moves
+   *  follow the pointer, within the page, and stop at the smallest size. */
+  scaleControlPoints(event: MouseEvent) {
+    const name = this.selectedCircle.getAttribute('id').split('-')[1];
+    const handle = HANDLES[name];
+    if (!handle) {
+      return;
     }
-
-    //circle placed at half the rect height on left
-    circleX = coordX;
-    circleY = coordY + (Number(rectangle.getAttribute('height'))/2);
-    id = type + '-' + 'circleY1';
-    controlPointsCoords[id] = [circleX, circleY];
-
-    //circle placed at half the rect height on right
-    if(!scalingY2){
-      circleX = coordX + Number(rectangle.getAttribute('width'));
-      circleY = coordY + (Number(rectangle.getAttribute('height'))/2);
-      id = type + '-' + 'circleY2';
-      controlPointsCoords[id] = [circleX, circleY];
+    const p = svgPoint(event, this.svgContainer);
+    const b = this.box(this.selectedRect);
+    let [x1, y1, x2, y2] = [b.x, b.y, b.x + b.width, b.y + b.height];
+    const width = this.svgContainer.clientWidth || Infinity;
+    const height = this.svgContainer.clientHeight || Infinity;
+    // the side held follows the pointer within the page, at the smallest
+    // size from the other side; near the page's edge the other side gives
+    // way, so the zone never leaves the page
+    if (handle.top) {
+      y1 = clamp(p.y, 0, Math.max(y2 - MIN_ZONE_SIZE, 0));
+      y2 = Math.max(y2, Math.min(y1 + MIN_ZONE_SIZE, height));
     }
-
-    Object.keys(controlPointsCoords).forEach(key=>{
-      const queryId = '#' + key
-      const svgCircle = document.querySelector(queryId);
-      svgCircle.setAttribute('cx', controlPointsCoords[key][0].toString());
-      svgCircle.setAttribute( 'cy', controlPointsCoords[key][1].toString());
-    })
-
-  }
-
-
-  scaleControlPoints(event: MouseEvent){
-    const rectX1 = Number(this.selectedRect.getAttribute('x'));
-    const rectY1 = Number(this.selectedRect.getAttribute('y'));
-
-    if (this.selectedCircle.getAttribute('id').includes("circleX1")){
-      const newHeight = Number(this.selectedRect.getAttribute('height')) - (event.offsetY - rectY1);
-      if(newHeight >= 18 ){
-        this.selectedRect.setAttribute( 'y', event.offsetY.toString());
-        this.selectedRect.setAttribute( 'height', newHeight.toString());
-      }
-      this.moveControlPoints(this.selectedRect,rectX1, rectY1, true, false);
-    }else if (this.selectedCircle.getAttribute('id').includes("circleX2")){
-      const newHeight = event.offsetY - rectY1;
-      if(newHeight < 18 ){
-        this.selectedRect.setAttribute( 'height', '18');
-      }else{
-        this.selectedRect.setAttribute( 'height', newHeight.toString());
-      }
-      this.moveControlPoints(this.selectedRect,rectX1, rectY1, false, false);
-    }else if (this.selectedCircle.getAttribute('id').includes("circleY1")){
-      const newWidth = Number(this.selectedRect.getAttribute('width')) - (event.offsetX - rectX1);
-      if(newWidth >= 18 ){
-        this.selectedRect.setAttribute( 'x', event.offsetX.toString());
-        this.selectedRect.setAttribute( 'width', newWidth.toString());
-      }
-      this.moveControlPoints(this.selectedRect,rectX1, rectY1, false, true);
-    }else if (this.selectedCircle.getAttribute('id').includes("circleY2")){
-      const newWidth = event.offsetX - rectX1;
-      if(newWidth < 18 ){
-        this.selectedRect.setAttribute( 'width', '18');
-      }else{
-        this.selectedRect.setAttribute( 'width', newWidth.toString());
-      }
-      this.moveControlPoints(this.selectedRect,rectX1, rectY1, false, false);
+    if (handle.bottom) {
+      y2 = clamp(p.y, Math.min(y1 + MIN_ZONE_SIZE, height), height);
+      y1 = Math.min(y1, Math.max(y2 - MIN_ZONE_SIZE, 0));
     }
-
+    if (handle.left) {
+      x1 = clamp(p.x, 0, Math.max(x2 - MIN_ZONE_SIZE, 0));
+      x2 = Math.max(x2, Math.min(x1 + MIN_ZONE_SIZE, width));
+    }
+    if (handle.right) {
+      x2 = clamp(p.x, Math.min(x1 + MIN_ZONE_SIZE, width), width);
+      x1 = Math.min(x1, Math.max(x2 - MIN_ZONE_SIZE, 0));
+    }
+    this.setBox(this.selectedRect, { x: x1, y: y1, width: x2 - x1, height: y2 - y1 });
     this.updatedRectCoords();
   }
 
-
-  deleteControlPoints(){
-    if(document.getElementById("identification-circleX1") !== null){
-      document.getElementById("identification-circleX1").remove();
-      document.getElementById("identification-circleX2").remove();
-      document.getElementById("identification-circleY1").remove();
-      document.getElementById("identification-circleY2").remove();
-    }
-
-    if(document.getElementById("questions-circleX1") !== null){
-      document.getElementById("questions-circleX1").remove();
-      document.getElementById("questions-circleX2").remove();
-      document.getElementById("questions-circleY1").remove();
-      document.getElementById("questions-circleY2").remove();
+  deleteControlPoints() {
+    for (const type of ['identification', 'questions']) {
+      for (const name of Object.keys(HANDLES)) {
+        document.getElementById(`${type}-${name}`)?.remove();
+      }
     }
   }
 
-  updatedRectCoords(){
-    const svgContainerWidth = this.svgContainer.clientWidth;
-    const svgContainerHeight = this.svgContainer.clientHeight;
-
-    const rectX1 = Number(this.selectedRect.getAttribute('x'));
-    const rectY1 = Number(this.selectedRect.getAttribute('y'));
-    const rectX2 = Number(this.selectedRect.getAttribute('width')) + rectX1;
-    const rectY2 = Number(this.selectedRect.getAttribute('height')) + rectY1;
-
-    const rectCoord = {x1:(rectX1/svgContainerWidth)*100, x2:(rectX2/svgContainerWidth)*100, y1:(rectY1/svgContainerHeight)*100, y2:(rectY2/svgContainerHeight)*100};
-
-    if (this.selectedRect.getAttribute('id') === 'identification'){
-      this.rectangleService.setIdentificationRectCoords(rectCoord);
-    }else{
-      this.rectangleService.setquestionsRectCoords(rectCoord);
+  updatedRectCoords() {
+    const coords = toPercent(this.selectedRect, this.svgContainer);
+    if (this.selectedRect.getAttribute('id') === 'identification') {
+      this.rectangleService.setIdentificationRectCoords(coords);
+    } else {
+      this.rectangleService.setquestionsRectCoords(coords);
     }
   }
-
 
   /** Keep the selected box inside the container: clamp each axis once (the
    *  previous version recursed until every side fitted and never returned for
    *  a box wider or taller than the container). */
-  checkForOutOfBounds(){
-    const svgContainerWidth = this.svgContainer.clientWidth;
-    const svgContainerHeight = this.svgContainer.clientHeight;
-    const width = Number(this.selectedRect.getAttribute('width'));
-    const height = Number(this.selectedRect.getAttribute('height'));
+  checkForOutOfBounds() {
+    const box = this.box(this.selectedRect);
+    box.x = this.fit(box.x, this.svgContainer.clientWidth - box.width);
+    box.y = this.fit(box.y, this.svgContainer.clientHeight - box.height);
+    this.setBox(this.selectedRect, box);
+  }
 
-    const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), Math.max(max, 0));
-    const x = clamp(Number(this.selectedRect.getAttribute('x')), svgContainerWidth - width);
-    const y = clamp(Number(this.selectedRect.getAttribute('y')), svgContainerHeight - height);
+  /** `value` within [0, max]; 0 when the box is bigger than the page. */
+  private fit(value: number, max: number): number {
+    return clamp(value, 0, Math.max(max, 0));
+  }
 
-    this.selectedRect.setAttribute('x', x.toString());
-    this.selectedRect.setAttribute('y', y.toString());
-    this.moveControlPoints(this.selectedRect, x, y, false, false);
+  private box(rect: Element): Box {
+    return {
+      x: Number(rect.getAttribute('x')),
+      y: Number(rect.getAttribute('y')),
+      width: Number(rect.getAttribute('width')),
+      height: Number(rect.getAttribute('height')),
+    };
+  }
+
+  /** Set the box of `rect` and bring its handles along. */
+  private setBox(rect: Element, box: Box): void {
+    rect.setAttribute('x', box.x.toString());
+    rect.setAttribute('y', box.y.toString());
+    rect.setAttribute('width', box.width.toString());
+    rect.setAttribute('height', box.height.toString());
+    this.placeHandles(rect);
+  }
+
+  private placeHandles(rect: Element): void {
+    const type = rect.getAttribute('id');
+    const { x, y, width, height } = this.box(rect);
+    const xs = { left: x, center: x + width / 2, right: x + width };
+    const ys = { top: y, middle: y + height / 2, bottom: y + height };
+    const at: Record<string, [number, number]> = {
+      circleX1: [xs.center, ys.top],
+      circleX2: [xs.center, ys.bottom],
+      circleY1: [xs.left, ys.middle],
+      circleY2: [xs.right, ys.middle],
+      circleNW: [xs.left, ys.top],
+      circleNE: [xs.right, ys.top],
+      circleSW: [xs.left, ys.bottom],
+      circleSE: [xs.right, ys.bottom],
+    };
+    for (const [name, [cx, cy]] of Object.entries(at)) {
+      const circle = document.getElementById(`${type}-${name}`);
+      circle?.setAttribute('cx', cx.toString());
+      circle?.setAttribute('cy', cy.toString());
+    }
   }
 }
-

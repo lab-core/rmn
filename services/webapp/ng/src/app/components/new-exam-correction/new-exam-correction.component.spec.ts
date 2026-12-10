@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
@@ -329,9 +329,24 @@ describe('NewExamCorrectionComponent', () => {
     expect(args[10]).toBeFalse();
   });
 
+  it('a template deleted meanwhile is named as the reason', async () => {
+    await create();
+    component.csvName = 'notes.csv';
+    component.csvs = [new File([''], 'notes.csv')];
+    selectFront();
+    component.selectedRegularTemplate = 'gone';
+    component.correct = false;
+    await component.createTask();
+    expect(tasks.addTask).not.toHaveBeenCalled();
+    expect(notification.showError).toHaveBeenCalledWith(
+      "Échec de la création de la tâche : le template choisi n'existe plus, veuillez en choisir un autre.",
+      'ERREUR');
+  });
+
   it('a failed upload clears the spinner and warns', async () => {
     await create();
-    tasks.addTask.and.rejectWith(new Error('413'));
+    tasks.addTask.and.rejectWith(new HttpErrorResponse({
+      status: 400, error: { response: "Error: « notes » n'a pas de colonne Matricule." }}));
     component.csvName = 'notes.csv';
     component.csvs = [new File([''], 'notes.csv')];
     selectFront();
@@ -339,7 +354,8 @@ describe('NewExamCorrectionComponent', () => {
     component.correct = false;
     await component.createTask();
     expect(component.uploading).toBeFalse();
-    expect(notification.showError).toHaveBeenCalledWith('Échec de la création de la tâche.', 'ERREUR');
+    expect(notification.showError).toHaveBeenCalledWith(
+      "Échec de la création de la tâche : « notes » n'a pas de colonne Matricule.", 'ERREUR');
     expect(router.navigate).not.toHaveBeenCalled();
   });
 

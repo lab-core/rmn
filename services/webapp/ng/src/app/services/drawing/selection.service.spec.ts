@@ -60,7 +60,7 @@ describe('SelectionService', () => {
   const at = (id: string) => [circle(id).getAttribute('cx'), circle(id).getAttribute('cy')];
   const box = (rect: Element) => ['x', 'y', 'width', 'height'].map(a => Number(rect.getAttribute(a)));
 
-  it('puts a handle in the middle of each side of both boxes', () => {
+  it('puts a handle on each side and each corner of both boxes', () => {
     addBox(svg, 20, 10, 100, 40);
     const questions = addBox(svg, 40, 60, 60, 20, 'questions');
     service.init();
@@ -74,7 +74,10 @@ describe('SelectionService', () => {
     expect(at('questions-circleY2')).toEqual(['100', '70']);
     expect(circle('questions-circleX1').getAttribute('cursor')).toBe('ns-resize');
     expect(circle('questions-circleY1').getAttribute('cursor')).toBe('ew-resize');
-    expect(svg.querySelectorAll('circle').length).toBe(8);
+    expect(at('identification-circleNW')).toEqual(['20', '10']);
+    expect(at('identification-circleSE')).toEqual(['120', '50']);
+    expect(circle('identification-circleNE').getAttribute('cursor')).toBe('nesw-resize');
+    expect(svg.querySelectorAll('circle').length).toBe(16);
 
     service.deleteControlPoints();
     expect(svg.querySelectorAll('circle').length).toBe(0);
@@ -102,7 +105,7 @@ describe('SelectionService', () => {
     expect(box(rect)).toEqual([40, 20, 100, 40]);
   });
 
-  it('resizes a box from each handle, never below 18 px', () => {
+  it('resizes a box from each handle, stopping at 18 px', () => {
     const rect = addBox(svg, 50, 20, 100, 60);
     service.init();
     const drag = (handle: string, offsetX: number, offsetY: number) => {
@@ -113,26 +116,29 @@ describe('SelectionService', () => {
 
     drag('circleX1', 60, 30);   // top edge down by 10
     expect(box(rect)).toEqual([50, 30, 100, 50]);
-    drag('circleX1', 60, 75);   // would leave 5 px: refused
-    expect(box(rect)).toEqual([50, 30, 100, 50]);
+    drag('circleX1', 60, 75);   // would leave 5 px: stops at 18
+    expect(box(rect)).toEqual([50, 62, 100, 18]);
 
-    drag('circleX2', 60, 70);   // bottom edge up
-    expect(box(rect)).toEqual([50, 30, 100, 40]);
-    drag('circleX2', 60, 35);   // too small: 18 px
-    expect(box(rect)).toEqual([50, 30, 100, 18]);
+    drag('circleX2', 60, 90);   // bottom edge down
+    expect(box(rect)).toEqual([50, 62, 100, 28]);
+    drag('circleX2', 60, 65);   // too small: 18 px
+    expect(box(rect)).toEqual([50, 62, 100, 18]);
 
     drag('circleY1', 70, 40);   // left edge right by 20
-    expect(box(rect)).toEqual([70, 30, 80, 18]);
-    drag('circleY1', 145, 40);  // would leave 5 px: refused
-    expect(box(rect)).toEqual([70, 30, 80, 18]);
+    expect(box(rect)).toEqual([70, 62, 80, 18]);
+    drag('circleY1', 145, 40);  // would leave 5 px: stops at 18
+    expect(box(rect)).toEqual([132, 62, 18, 18]);
 
-    drag('circleY2', 130, 40);  // right edge left
-    expect(box(rect)).toEqual([70, 30, 60, 18]);
-    drag('circleY2', 75, 40);   // too small: 18 px
-    expect(box(rect)).toEqual([70, 30, 18, 18]);
+    drag('circleY2', 180, 40);  // right edge right
+    expect(box(rect)).toEqual([132, 62, 48, 18]);
+    drag('circleY2', 250, 40);  // past the page: stops at its edge
+    expect(box(rect)).toEqual([132, 62, 68, 18]);
 
-    expect(at('identification-circleY2')).toEqual(['88', '39']);
-    expect(TestBed.inject(RectangleService).getIdentificationRectCoords()).toEqual({ x1: 35, x2: 44, y1: 30, y2: 48 });
+    drag('circleNW', 100, 10);  // a corner moves two sides
+    expect(box(rect)).toEqual([100, 10, 100, 70]);
+
+    expect(at('identification-circleY2')).toEqual(['200', '45']);
+    expect(TestBed.inject(RectangleService).getIdentificationRectCoords()).toEqual({ x1: 50, x2: 100, y1: 10, y2: 80 });
   });
 
   it('leaving the container drops the box where it is, inside the bounds', () => {

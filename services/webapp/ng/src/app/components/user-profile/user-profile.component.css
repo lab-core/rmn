@@ -45,33 +45,30 @@ app-main-menu {
     mat-card   {
     /*background-color:  rgba(0, 0, 0, 0.255);*/
     background: #ffffff;
-    border: 2px inset rgb(0, 0, 0);
-    border-style: solid;
-    border-radius: 50px;
+    border: none;
+    border-radius: var(--rmn-radius-lg);
+    overflow: hidden;
     text-align: center;
-    padding: 0;
+    padding: 0 0 24px;
     width : 80%;
     max-width: 500px;
-    height : 90%;
-    top: 15%;
+    height: auto;
+    /* under the menu bar (10% of the screen) */
+    margin-top: calc(10vh + 32px);
+    margin-bottom: 32px;
     z-index: 1;
 
 
-    box-shadow: 0 5px 10px 0px rgb(0 0 0 / 10%);
-    -moz-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.1);
-    -webkit-box-shadow: 0 5px 10px 0px rgb(0 0 0 / 10%);
-    -o-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.1);
-    -ms-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--rmn-shadow);
  }
 
   mat-card-title{
-    background: -webkit-linear-gradient(right,#2e59e9, #21d4fd);
-    padding: 45px;
-    color:#000000;
-    border-top-left-radius: 50px;
-    border-top-right-radius: 50px;
-    font-size: 250%;
-    font-weight: 100;
+    /* the header of the login card */
+    background: var(--rmn-primary);
+    padding: 36px 24px;
+    color: #ffffff;
+    font-size: clamp(1.5rem, 5vw, 2.2rem);
+    font-weight: 500;
     text-align: center;
   }
 
@@ -95,8 +92,11 @@ app-main-menu {
   .text-box-definition {
     width: 40%;
     text-align: center;
-    text-decoration: underline;
-    font-size: 18px;
+    color: var(--rmn-muted);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     padding: 10px;
   }
 
@@ -109,17 +109,17 @@ app-main-menu {
     flex-wrap: nowrap;
   }
 
-  .change-password {
-    height: fit-content;
-    width: fit-content;
-    padding: 5px 10px;
-    margin-bottom: 15px;
+  /* the actions full width, one under the other, as in the side panel of
+     the template editor */
+  .change-password,
+  .profile-button {
+    width: 100%;
+    min-width: 220px;
+    height: 44px;
   }
 
-  .profile-button {
-    height: fit-content;
-    width: fit-content;
-    padding: 5px 10px;
+  .change-password {
+    margin-bottom: 12px;
   }
 
   #logo{
@@ -180,7 +180,7 @@ app-main-menu {
     height: auto;
     margin-top: calc(10vh + 16px);
     margin-bottom: 16px;
-    border-radius: 30px;
+    border-radius: var(--rmn-radius-lg);
   }
 
   mat-card-title {
