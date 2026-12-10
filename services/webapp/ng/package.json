@@ -58,5 +58,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.2",
     "webpack-bundle-analyzer": "^5.4.0"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }

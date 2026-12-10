@@ -18,6 +18,10 @@ jobs:
     #   github.event.pull_request.user.login == 'new-developer' ||
     #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
 
+    # Not on Dependabot's PRs: a run started by Dependabot gets no repository
+    # secrets (no CLAUDE_CODE_OAUTH_TOKEN) and the action refuses bot actors,
+    # so the job failed on every bump (#328) and reviewed nothing.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
