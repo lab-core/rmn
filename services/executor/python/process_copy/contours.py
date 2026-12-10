@@ -153,25 +153,40 @@ def ink_mask(gray):
 
 
 
-def bridge_line_gaps(ink, gap=6, min_line=40):
+# the gaps closed between a line and the line across, and the shortest
+# stroke taken for a line, in millimetres of the page: the pages are
+# rasterised at a fixed resolution (300 dpi), so these are lengths on paper.
+# 0.8 mm closes the 4 px (0.34 mm) of the answer booklet's table with room
+# for a scan; at 1 mm, separate boxes 2.5 mm apart were joined.
+BRIDGE_GAP_MM = 0.8
+BRIDGE_MIN_LINE_MM = 3.4
+
+
+def mm_to_px(mm, dpi=300):
+    """A length on the page, in pixels of an image rasterised at ``dpi``."""
+    return max(1, round(mm / 25.4 * dpi))
+
+
+def bridge_line_gaps(ink, dpi=300):
     """``ink`` with the short gaps between a line and the line across closed.
 
     A table drawn by a word processor with double borders leaves the row
     lines a few pixels short of the column's border (the cover page of the
     Polytechnique answer booklet: 4 px at 300 dpi), so no row is a closed
     rectangle and the whole table was taken for one grade box. A horizontal
-    line is extended by up to ``gap`` pixels where a vertical line is that
-    close, and the other way round; lines shorter than ``min_line`` (the
-    strokes of a digit or a letter) are left alone.
+    line is extended by up to ``BRIDGE_GAP_MM`` where a vertical line is that
+    close, and the other way round; strokes shorter than
+    ``BRIDGE_MIN_LINE_MM`` (a digit, a letter) are left alone.
 
     Args:
         ink: The ink mask (uint8, 255 for ink).
-        gap: The longest gap closed, in pixels.
-        min_line: The shortest stroke taken for a line, in pixels.
+        dpi: The resolution the page was rasterised at.
 
     Returns:
         The mask with the gaps filled.
     """
+    gap = mm_to_px(BRIDGE_GAP_MM, dpi)
+    min_line = mm_to_px(BRIDGE_MIN_LINE_MM, dpi)
     span = 2 * gap + 1
     horizontal = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((1, min_line), np.uint8))
     vertical = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((min_line, 1), np.uint8))
