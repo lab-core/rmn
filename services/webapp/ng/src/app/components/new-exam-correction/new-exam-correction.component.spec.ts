@@ -550,7 +550,7 @@ describe('NewExamCorrectionComponent', () => {
     await create([{ ...TEMPLATES[0], n_questions: null }, TEMPLATES[1]]);
     expect(component.nQuestions).toBe(2);
     expect(component.nPagesPerQuestion.get('Q1')).toBe(2);
-    expect(component.frontTemplateCountUnknown).toBeFalse();
+    expect(component.nQuestionsUnknown).toBeFalse();
   });
 
   it('a template never counted says how to count it, not to draw a zone', async () => {
@@ -577,13 +577,13 @@ describe('NewExamCorrectionComponent', () => {
     component.loadTask();
     component.syncFrontTemplate();
     expect(component.nQuestions).toBe(0);
-    expect(component.frontTemplateCountUnknown).toBeTrue();
+    expect(component.nQuestionsUnknown).toBeTrue();
     expect(JSON.parse(localStorage.getItem('newTask')).nQuestions).toBe(0);  // saved
 
     // counted since: its questions are taken
     component.templates = [{ ...TEMPLATES[0] }, TEMPLATES[1]] as unknown as typeof component.templates;
     component.syncFrontTemplate();
-    expect(component.frontTemplateCountUnknown).toBeFalse();
+    expect(component.nQuestionsUnknown).toBeFalse();
     expect(component.nQuestions).toBe(3);
   });
 
@@ -591,21 +591,21 @@ describe('NewExamCorrectionComponent', () => {
     await create([{ ...TEMPLATES[0], n_questions: null },
                   { ...TEMPLATES[1], rendering: true }], c => c.renderPollMs = 0);
     selectFront();
-    expect(component.frontTemplateCountUnknown).toBeTrue();
+    expect(component.nQuestionsUnknown).toBeTrue();
 
     // another template, still rendering: not the first one's warning
     component.selectedFrontTemplate = 't2';
     component.onQuestionIndexChange({ value: 't2', source: { id: 'mat-select-0' } } as never);
     expect(component.frontTemplateRendering).toBeTrue();
-    expect(component.frontTemplateCountUnknown).toBeFalse();
+    expect(component.nQuestionsUnknown).toBeFalse();
 
     // back to the uncounted one, which is then deleted: no warning for it
     component.selectedFrontTemplate = 't1';
     component.onQuestionIndexChange({ value: 't1', source: { id: 'mat-select-0' } } as never);
-    expect(component.frontTemplateCountUnknown).toBeTrue();
+    expect(component.nQuestionsUnknown).toBeTrue();
     component.templates = [TEMPLATES[1]] as unknown as typeof component.templates;
     component.syncFrontTemplate();
-    expect(component.frontTemplateCountUnknown).toBeFalse();
+    expect(component.nQuestionsUnknown).toBeFalse();
   });
 
   it('no template picked yet for the later pages counts as none', async () => {

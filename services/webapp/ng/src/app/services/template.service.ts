@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core'
 /** The number of questions of a template as the server gives it: 0 for a
  *  template without a questions zone (the render stores -1), null when it was
  *  never counted (its render was lost, or not done yet). */
-export function templateQuestionCount(n: unknown): number | null {
+export function templateNQuestions(n: unknown): number | null {
   return typeof n === 'number' ? Math.max(n, 0) : null;
 }
 
@@ -73,9 +73,9 @@ export class TemplateService {
     return this.id;
   }
 
-  /** Keep the count of questions, as read by templateQuestionCount. */
+  /** Keep the count of questions, as read by templateNQuestions. */
   setNQuestions(nQuestions: unknown) {
-    this.nQuestions = templateQuestionCount(nQuestions);
+    this.nQuestions = templateNQuestions(nQuestions);
   }
 
   getNQuestions(): number | null {

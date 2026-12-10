@@ -137,9 +137,9 @@
 <div class="info rendering-info">
                                 <small>Rendu du template {{selectedFrontTemplateName}} en cours : le nombre de questions sera mis à jour dans quelques secondes.</small>
                               </div>
-} @else if (frontTemplateCountUnknown) {
+} @else if (nQuestionsUnknown) {
 
-                                <small class="q-alert">{{countUnknownMessage()}}</small>
+                                <small class="q-alert">{{nQuestionsUnknownMessage()}}</small>
 
 } @else {
                               @if (this.nQuestions>0) {
