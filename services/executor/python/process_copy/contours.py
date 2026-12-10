@@ -153,7 +153,38 @@ def ink_mask(gray):
 
 
 
-def find_rectangles(gray, min_size=20, min_coverage=0.85, inner=False, relative=False):
+def bridge_line_gaps(ink, gap=6, min_line=40):
+    """``ink`` with the short gaps between a line and the line across closed.
+
+    A table drawn by a word processor with double borders leaves the row
+    lines a few pixels short of the column's border (the cover page of the
+    Polytechnique answer booklet: 4 px at 300 dpi), so no row is a closed
+    rectangle and the whole table was taken for one grade box. A horizontal
+    line is extended by up to ``gap`` pixels where a vertical line is that
+    close, and the other way round; lines shorter than ``min_line`` (the
+    strokes of a digit or a letter) are left alone.
+
+    Args:
+        ink: The ink mask (uint8, 255 for ink).
+        gap: The longest gap closed, in pixels.
+        min_line: The shortest stroke taken for a line, in pixels.
+
+    Returns:
+        The mask with the gaps filled.
+    """
+    span = 2 * gap + 1
+    horizontal = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((1, min_line), np.uint8))
+    vertical = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((min_line, 1), np.uint8))
+    longer_h = cv2.dilate(horizontal, np.ones((1, span), np.uint8))
+    longer_v = cv2.dilate(vertical, np.ones((span, 1), np.uint8))
+    near_v = cv2.dilate(vertical, np.ones((1, span), np.uint8))
+    near_h = cv2.dilate(horizontal, np.ones((span, 1), np.uint8))
+    bridges = cv2.bitwise_or(cv2.bitwise_and(longer_h, near_v), cv2.bitwise_and(longer_v, near_h))
+    return cv2.bitwise_or(ink, bridges)
+
+
+def find_rectangles(gray, min_size=20, min_coverage=0.85, inner=False, relative=False,
+                    bridge=False):
     """The rectangles drawn on ``gray``: ``(x, y, w, h)`` with four ink sides.
 
     Every contour of the ink is a candidate, outer outlines and holes alike,
@@ -163,7 +194,10 @@ def find_rectangles(gray, min_size=20, min_coverage=0.85, inner=False, relative=
     where something is written). The boxes inside a table cell are kept.
 
     The ink is what is darker than grey 200, or with ``relative`` darker
-    than the paper by a share of the contrast (see ``ink_mask``).
+    than the paper by a share of the contrast (see ``ink_mask``). With
+    ``bridge``, a line stopping a few pixels short of the line across is
+    joined to it (``bridge_line_gaps``): for the tables of grades only, the
+    boxes of a matricule are too close to each other.
     """
     if relative:
         ink = ink_mask(gray)
@@ -172,6 +206,8 @@ def find_rectangles(gray, min_size=20, min_coverage=0.85, inner=False, relative=
         ink = cv2.threshold(blurred, 200, 255, cv2.THRESH_BINARY_INV)[1]
     # join the dots of a dithered scan, so a thin printed line is one stroke
     ink = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    if bridge:
+        ink = bridge_line_gaps(ink)
     cnts, _ = cv2.findContours(ink, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
     ink = ink > 0
     rects = []
@@ -471,7 +507,7 @@ def find_grade_boxes(cropped, add_border=False, thick=5):
             (0, 0, 0),
             border,
         )
-    rects, ink = find_rectangles(cropped2, inner=True, relative=True)
+    rects, ink = find_rectangles(cropped2, inner=True, relative=True, bridge=True)
     if add_border:
         # a box closed by the border is a box the frame cuts
         height, width = cropped2.shape[:2]
@@ -606,7 +642,7 @@ def _fit(template, rects, shift, tol=12, rounds=3):
 def frame_rectangles(cropped):
     """Every rectangle of the frame, the inside of each box: what a copy
     lays on those of its template to find how far the scan moved it."""
-    return find_rectangles(cropped, inner=True, relative=True)[0]
+    return find_rectangles(cropped, inner=True, relative=True, bridge=True)[0]
 
 
 
@@ -680,7 +716,7 @@ def find_layout_boxes(gray, layout, tol=12):
     height, width = gray.shape[:2]
     origin = (int(band[0] * width), int(band[2] * height))
     frame, back = straighten_frame(fetch_box(gray, band))
-    rects, ink = find_rectangles(frame, inner=True, relative=True)
+    rects, ink = find_rectangles(frame, inner=True, relative=True, bridge=True)
     template = cells_in_frame(layout["rects"], band, gray.shape)
     boxes = cells_in_frame(layout["boxes"], band, gray.shape)
     shift = _shift(template, rects, boxes, tol) if rects and boxes else None
