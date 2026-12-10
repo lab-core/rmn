@@ -4,6 +4,39 @@
 @import 'styles/material-icons.scss';
 
 html, body { height: 100%; }
+
+/* The look shared by every page (the template editor's): one palette, one
+   radius for the buttons and fields, a larger one for the panels, and soft
+   shadows. On html, after the prebuilt Material theme, so that its own
+   tokens (the shape of the buttons and dialogs) follow. */
+html {
+  --rmn-primary: #6d08b1;
+  --rmn-secondary: #007cbb;
+  --rmn-success: #00a35a;
+  --rmn-danger: #d32f2f;
+  --rmn-text: #1f2933;
+  --rmn-muted: #5f6b7a;
+  --rmn-border: #d9dee5;
+  --rmn-surface-alt: #f3f4f6;
+  --rmn-radius: 8px;
+  --rmn-radius-lg: 12px;
+  --rmn-shadow: 0 10px 30px rgb(0 0 0 / 25%), 0 2px 6px rgb(0 0 0 / 15%);
+  --rmn-shadow-button: 0 1px 3px rgb(0 0 0 / 20%);
+  --rmn-shadow-hover: 0 4px 12px rgb(0 0 0 / 22%);
+
+  --mat-button-filled-container-shape: var(--rmn-radius);
+  --mat-button-protected-container-shape: var(--rmn-radius);
+  --mat-button-outlined-container-shape: var(--rmn-radius);
+  --mat-button-text-container-shape: var(--rmn-radius);
+  --mat-button-tonal-container-shape: var(--rmn-radius);
+  --mat-dialog-container-shape: var(--rmn-radius-lg);
+  --mat-button-toggle-shape: var(--rmn-radius);
+}
+
+/* the buttons change smoothly on hover (brightness and shadow, not size) */
+button {
+  transition: filter 0.15s, box-shadow 0.15s, background-color 0.15s, border-color 0.15s;
+}
 body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
 .mat-checkbox-inner-container {
     height: 30px!important;

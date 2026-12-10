@@ -37,7 +37,8 @@
 }
 .disconnect-button .menu-entry > mat-icon:hover {
     cursor: pointer;
-    transform: scale(1.1,1.1);
+    filter: brightness(1.08);
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 .disconnect-button .menu-entry > span {
@@ -87,15 +88,16 @@
     right: +66%;
     padding: 10px 15px;
     border-radius: 100%;
-    background-color: red;
+    background-color: var(--rmn-danger);
     color: white;
 }
 
 
 .buttons-container > div:hover {
     cursor: pointer;
-    transform: scale(1.1,1.1);
+    filter: brightness(1.08);
     color: #21d4fd;
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 .buttons-container > div:hover .menu-entry > mat-icon {

@@ -206,7 +206,7 @@ td.mat-mdc-cell {
 
 .bar {
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--rmn-radius);
   background-color: #e0e0e0;
   overflow: hidden;
 }

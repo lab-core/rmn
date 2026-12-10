@@ -127,7 +127,7 @@ tbody td {
 .correct-button {
   padding: 5px 10px;
   border: 1px solid black;
-  border-radius: 10px;
+  border-radius: var(--rmn-radius);
   cursor: pointer;
   font-size: 0.75em;
   margin-right: 5%;
@@ -177,7 +177,7 @@ tbody td {
 
 .validate-job-button {
   width: fit-content;
-  border-radius: 5px;
+  border-radius: var(--rmn-radius);
   height: 100%;
   font-size: 90%;
   transition: 0.3s;
@@ -240,8 +240,9 @@ tbody td {
 
 /* .validate-job-button:hover {
   background-color: #d2d8e6;
-  transform: scale(1.05, 1.05);
+  filter: brightness(1.08);
   transition: 0.3s;
+    box-shadow: var(--rmn-shadow-hover);
 } */
 
 /* @media screen and (min-width: 1024px) and (max-width: 1366px) {
@@ -322,7 +323,7 @@ tbody td {
 
 .read-again, .read-matricules-again {
   font-size: 0.75em;
-  border-radius: 10px;
+  border-radius: var(--rmn-radius);
   background-color: white;
 }
 

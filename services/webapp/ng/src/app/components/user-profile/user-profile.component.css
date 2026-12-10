@@ -57,11 +57,7 @@ app-main-menu {
     z-index: 1;
 
 
-    box-shadow: 0 5px 10px 0px rgb(0 0 0 / 10%);
-    -moz-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.1);
-    -webkit-box-shadow: 0 5px 10px 0px rgb(0 0 0 / 10%);
-    -o-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.1);
-    -ms-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--rmn-shadow);
  }
 
   mat-card-title{

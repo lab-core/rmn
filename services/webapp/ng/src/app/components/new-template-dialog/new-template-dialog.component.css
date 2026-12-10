@@ -51,15 +51,16 @@
     height: 15%;
     width: 30%;
     border: none;
-    border-radius: 3%/12%;
-    background-color: #007cbb;
+    border-radius: var(--rmn-radius);
+    background-color: var(--rmn-secondary);
     color: #ffffff;
     font-size: 15px;
 }
 
 .get-document-button:hover {
     cursor: pointer;
-    transform: scale(1.05,1.05);
+    filter: brightness(1.08);
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 .num-pages-container {
@@ -82,15 +83,16 @@
     height: 10%;
     width: 30%;
     border: none;
-    border-radius: 3%/12%;
-    background-color: #00bb64;
+    border-radius: var(--rmn-radius);
+    background-color: var(--rmn-success);
     color: #ffffff;
     font-size: 15px;
 }
 
 .confirm-document-button:hover {
     cursor: pointer;
-    transform: scale(1.05,1.05);
+    filter: brightness(1.08);
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 #file-input {
