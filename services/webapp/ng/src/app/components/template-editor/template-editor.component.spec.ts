@@ -163,6 +163,44 @@ describe('TemplateEditorComponent', () => {
     expect(rectangles.initExistingRects).toHaveBeenCalledTimes(1);
   });
 
+  it('routes the moves and the releases to the active tool, none when locked', () => {
+    create();
+    const selection = TestBed.inject(SelectionService);
+    for (const name of ['mouseMove', 'mouseUp', 'mouseLeave'] as const) {
+      spyOn(rectangles, name);
+      spyOn(selection, name);
+    }
+    const event = new MouseEvent('mousemove');
+
+    component.toolType = 'selection';
+    component.mouseMove(event);
+    component.mouseUp(event);
+    component.mouseLeave(event);
+    expect(selection.mouseMove).toHaveBeenCalledWith(event);
+    expect(selection.mouseUp).toHaveBeenCalledWith(event);
+    expect(selection.mouseLeave).toHaveBeenCalledWith(event);
+
+    component.toolType = 'rectangle';
+    component.mouseLeave(event);
+    expect(rectangles.mouseLeave).toHaveBeenCalled();
+
+    // the eraser acts on a press only
+    component.toolType = 'delete';
+    component.mouseMove(event);
+    component.mouseUp(event);
+    component.mouseLeave(event);
+    expect(rectangles.mouseMove).not.toHaveBeenCalled();
+    expect(selection.mouseMove).toHaveBeenCalledTimes(1);
+
+    component.locked = true;
+    component.toolType = 'selection';
+    component.mouseMove(event);
+    component.mouseUp(event);
+    component.mouseLeave(event);
+    expect(selection.mouseMove).toHaveBeenCalledTimes(1);
+    expect(selection.mouseUp).toHaveBeenCalledTimes(1);
+  });
+
   it('confirm refuses an empty name', () => {
     create();
     component.templateName = '   ';
