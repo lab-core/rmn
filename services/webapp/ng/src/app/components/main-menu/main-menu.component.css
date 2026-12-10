@@ -13,8 +13,13 @@
 
     width: 100%;
     height: 10%;
-    background: -webkit-linear-gradient(right,#2e59e9, #21d4fd);
-    border-bottom: 2px solid gray;
+    /* the bar of the shared look: white, a soft shadow, the entries in the
+       text colour and the primary purple on hover */
+    background: #ffffff;
+    border-bottom: 1px solid var(--rmn-border);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+    position: relative;
+    z-index: 20;
 }
 
 .disconnect-button {
@@ -33,12 +38,14 @@
     font-size: 50px;
     /* margin-top: 10%; */
     /* margin-left: 80%; */
-    color: #000000;
+    color: var(--rmn-text);
 }
-.disconnect-button .menu-entry > mat-icon:hover {
+.disconnect-button:hover {
     cursor: pointer;
-    filter: brightness(1.08);
-    box-shadow: var(--rmn-shadow-hover);
+}
+.disconnect-button:hover .menu-entry > mat-icon,
+.disconnect-button:hover .menu-entry > span {
+    color: var(--rmn-primary);
 }
 
 .disconnect-button .menu-entry > span {
@@ -49,11 +56,6 @@
 .background {
     width: 100%;
     height: 90%;
-    background-image: url("~src/assets/background-gradient.png");
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: cover;
-
     display: flex;
     justify-content: center;
     align-items: center;
@@ -73,7 +75,9 @@
 .buttons-container > div {
     width: 12%;
     height: auto;
-    border-radius: 6%;
+    border-radius: var(--rmn-radius);
+    padding: 6px 0;
+    transition: background-color 0.15s, color 0.15s;
     display: flex;
     flex-direction: column;
     text-align: center;
@@ -95,13 +99,12 @@
 
 .buttons-container > div:hover {
     cursor: pointer;
-    filter: brightness(1.08);
-    color: #21d4fd;
-    box-shadow: var(--rmn-shadow-hover);
+    color: var(--rmn-primary);
+    background-color: color-mix(in srgb, var(--rmn-primary) 8%, transparent);
 }
 
 .buttons-container > div:hover .menu-entry > mat-icon {
-    color: #21d4fd;
+    color: var(--rmn-primary);
 }
 
 .buttons-container > div:hover > .badge {
@@ -110,7 +113,7 @@
 }
 
 .buttons-container .menu-entry > mat-icon {
-    color: black;
+    color: var(--rmn-text);
     height: 40px;
     width: 40px;
     font-size: 40px;
@@ -125,7 +128,7 @@
 /* a session opened in a user's place: the way back stands out */
 .buttons-container > .stop-impersonating .menu-entry > mat-icon,
 .buttons-container > .stop-impersonating .menu-entry > span {
-    color: #b00020;
+    color: var(--rmn-danger);
     font-weight: bold;
 }
 

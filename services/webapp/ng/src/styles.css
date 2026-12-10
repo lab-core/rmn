@@ -56,3 +56,39 @@ app-task-verification .ng-dropdown-panel  {
   white-space: pre-line;
   font-size: 13px;
 }
+
+/* ---- the shared look on the Material components ---- */
+
+/* a table, a stepper or any raised block is a card of the side panel's
+   kind: rounded, soft shadow, white */
+.mat-elevation-z8,
+.mat-stepper-horizontal,
+.mat-stepper-vertical {
+  border-radius: var(--rmn-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--rmn-shadow) !important;
+  background-color: #ffffff;
+}
+
+/* the header of a table: a light band, the labels in the muted colour */
+.mat-mdc-header-row {
+  background-color: var(--rmn-surface-alt);
+}
+
+.mat-mdc-header-cell {
+  color: var(--rmn-muted);
+  font-weight: 600;
+}
+
+/* a field on the page's gradient: white, as in the side panel */
+.mat-mdc-form-field-appearance-outline .mdc-text-field--outlined {
+  background-color: #ffffff;
+  border-radius: var(--rmn-radius);
+}
+
+/* the stepper's numbers in the palette */
+.mat-step-header .mat-step-icon-selected,
+.mat-step-header .mat-step-icon-state-done,
+.mat-step-header .mat-step-icon-state-edit {
+  background-color: var(--rmn-primary);
+}

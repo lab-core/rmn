@@ -744,7 +744,7 @@ app-pdf-viewer {
   padding: 4px 10px;
   border-radius: 4px;
   background-color: #e8f1fb;
-  color: #1976d2;
+  color: var(--rmn-secondary);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;

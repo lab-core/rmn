@@ -131,8 +131,8 @@ td.mat-mdc-cell {
   line-height: 40px;
   text-align: center;
   border-radius: 50%;
-  color: #3f51b5;
-  background-color: #e8eaf6;
+  color: var(--rmn-primary);
+  background-color: color-mix(in srgb, var(--rmn-primary) 10%, #ffffff);
 }
 
 .danger-card .card-header > mat-icon {
@@ -162,7 +162,7 @@ td.mat-mdc-cell {
 .stat .value, .tile .value {
   font-size: 32px;
   font-weight: 500;
-  color: #283593;
+  color: var(--rmn-primary);
 }
 
 .stat .label, .tile .label {
@@ -213,7 +213,7 @@ td.mat-mdc-cell {
 
 .fill {
   height: 100%;
-  background-color: #3f51b5;
+  background-color: var(--rmn-primary);
 }
 
 .fill.full {
@@ -315,7 +315,7 @@ td.mat-mdc-cell {
 .digit-bar .digit {
   font-size: 14px;
   font-weight: 500;
-  color: #283593;
+  color: var(--rmn-primary);
 }
 
 .usage tr.total td {

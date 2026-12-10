@@ -50,7 +50,7 @@ app-main-menu {
 .templates-container {
     max-height: calc(90vh - 32px);
     background-color: #ffffff;
-    border: 1px solid gray;
+    border: 1px solid var(--rmn-border);
     z-index: 1;
 
     display: flex;
@@ -98,7 +98,7 @@ app-main-menu {
     margin-left: 5%;
     border: none;
     border-radius: var(--rmn-radius);
-    background-color: var(--rmn-secondary);
+    background-color: var(--rmn-primary);
     color: #ffffff;
     font-size: 15px;
 }
@@ -113,9 +113,12 @@ app-main-menu {
     width: 90%;
     height: 48px;
     flex-shrink: 0;
+    color: var(--rmn-muted);
+    font-weight: 600;
 
-    background-color: #ffffff;
-    border: 1px solid gray;
+    background-color: var(--rmn-surface-alt);
+    border-radius: var(--rmn-radius) var(--rmn-radius) 0 0;
+    border: 1px solid var(--rmn-border);
 
     display: flex;
     flex-direction: row;
@@ -151,8 +154,9 @@ app-main-menu {
     margin-bottom: 16px;
     overflow-y: auto;
 
-    background-color: #f0f0f0;
-    border: 1px solid gray;
+    background-color: var(--rmn-surface-alt);
+    border: 1px solid var(--rmn-border);
+    border-radius: var(--rmn-radius);
 }
 
 .template-container {
@@ -160,7 +164,7 @@ app-main-menu {
     min-height: 56px;
 
     background-color: #ffffff;
-    border-bottom: 1px solid gray;
+    border-bottom: 1px solid var(--rmn-border);
 
     display: flex;
     flex-direction: row;
@@ -201,7 +205,7 @@ app-main-menu {
 }
 
 .delete-icon {
-    color: red;
+    color: var(--rmn-danger);
     margin-left: 5%;
 }
 

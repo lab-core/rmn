@@ -23,8 +23,8 @@
                         <app-help-tip key="wizard.name"></app-help-tip>
                     </div>
                     <div class="next-button">
-                        <button mat-button matStepperPrevious>Retour</button>
-                        <button mat-button matStepperNext>Suivant</button>
+                        <button mat-stroked-button matStepperPrevious>Retour</button>
+                        <button mat-flat-button color="primary" matStepperNext>Suivant</button>
                     </div>
                 </form>
             </mat-step>
@@ -58,8 +58,8 @@
                         <app-help-tip key="wizard.templates"></app-help-tip>
                     </div>
                     <div class="next-button">
-                        <button mat-button matStepperPrevious>Retour</button>
-                        <button mat-button matStepperNext>Suivant</button>
+                        <button mat-stroked-button matStepperPrevious>Retour</button>
+                        <button mat-flat-button color="primary" matStepperNext>Suivant</button>
                     </div>
                 </form>
             </mat-step>
@@ -201,8 +201,8 @@
                       </div>
 }
                     <div class="next-button">
-                        <button mat-button matStepperPrevious>Retour</button>
-                        <button mat-button matStepperNext>Suivant</button>
+                        <button mat-stroked-button matStepperPrevious>Retour</button>
+                        <button mat-flat-button color="primary" matStepperNext>Suivant</button>
                     </div>
                 </form>
             </mat-step>
@@ -263,7 +263,7 @@
 }
                     <br>
                     <div class="next-button">
-                        <button mat-button matStepperPrevious>Retour</button>
+                        <button mat-stroked-button matStepperPrevious>Retour</button>
                         @if (!this.disabled) {
 <button mat-flat-button color="accent" (click)="createTask()" [disabled]="this.uploading"
                            >Commencer</button>

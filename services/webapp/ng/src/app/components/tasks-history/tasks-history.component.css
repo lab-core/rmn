@@ -181,7 +181,7 @@ mat-progress-spinner {
     justify-content: space-between;
 
     background-color: #ffffff;
-    border-radius: 25px;
+    border-radius: var(--rmn-radius-lg);
     border: 1px solid var(--rmn-border);
     box-shadow: var(--rmn-shadow);
 }
@@ -243,7 +243,7 @@ mat-progress-spinner {
 .reading-running {
   font-size: 13px;
   font-weight: 500;
-  color: #1976d2;
+  color: var(--rmn-secondary);
 }
 
 /* below that, the table needs the margins to keep its buttons in sight */
