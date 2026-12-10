@@ -2,6 +2,8 @@
 @import "~@ng-select/ng-select/themes/default.theme.css";
 @import 'styles/roboto.scss';
 @import 'styles/material-icons.scss';
+/* the Material primary and accent in the palette below (generated) */
+@import 'styles/material-colors.css';
 
 html, body { height: 100%; }
 

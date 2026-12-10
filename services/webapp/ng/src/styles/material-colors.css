@@ -1,0 +1,362 @@
+/* The Material colours in the palette of the template editor: every
+   declaration of the prebuilt indigo-pink theme that uses its primary
+   (indigo, #3f51b5) or its accent (pink, #ff4081), with the same selector,
+   given --rmn-primary (purple) and --rmn-secondary (blue) instead.
+   Generated from @angular/material/prebuilt-themes/indigo-pink.css; imported
+   by styles.css, which angular.json loads after the theme. */
+
+html {
+  --mat-option-selected-state-label-text-color: var(--rmn-primary);
+}
+
+.mat-accent {
+  --mat-option-selected-state-label-text-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-pseudo-checkbox-full-selected-icon-color: var(--rmn-secondary);
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--rmn-secondary);
+}
+
+.mat-primary {
+  --mat-pseudo-checkbox-full-selected-icon-color: var(--rmn-primary);
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--rmn-primary);
+}
+
+.mat-accent {
+  --mat-pseudo-checkbox-full-selected-icon-color: var(--rmn-secondary);
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--rmn-secondary);
+}
+
+.mat-mdc-progress-bar {
+  --mat-progress-bar-active-indicator-color: var(--rmn-primary);
+}
+
+.mat-mdc-progress-bar.mat-accent {
+  --mat-progress-bar-active-indicator-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-form-field-focus-select-arrow-color: color-mix(in srgb, var(--rmn-primary) 87%, transparent);
+  --mat-form-field-filled-caret-color: var(--rmn-primary);
+  --mat-form-field-filled-focus-active-indicator-color: var(--rmn-primary);
+  --mat-form-field-filled-focus-label-text-color: color-mix(in srgb, var(--rmn-primary) 87%, transparent);
+  --mat-form-field-outlined-caret-color: var(--rmn-primary);
+  --mat-form-field-outlined-focus-outline-color: var(--rmn-primary);
+  --mat-form-field-outlined-focus-label-text-color: color-mix(in srgb, var(--rmn-primary) 87%, transparent);
+}
+
+.mat-mdc-form-field.mat-accent {
+  --mat-form-field-focus-select-arrow-color: color-mix(in srgb, var(--rmn-secondary) 87%, transparent);
+  --mat-form-field-filled-caret-color: var(--rmn-secondary);
+  --mat-form-field-filled-focus-active-indicator-color: var(--rmn-secondary);
+  --mat-form-field-filled-focus-label-text-color: color-mix(in srgb, var(--rmn-secondary) 87%, transparent);
+  --mat-form-field-outlined-caret-color: var(--rmn-secondary);
+  --mat-form-field-outlined-focus-outline-color: var(--rmn-secondary);
+  --mat-form-field-outlined-focus-label-text-color: color-mix(in srgb, var(--rmn-secondary) 87%, transparent);
+}
+
+html {
+  --mat-select-focused-arrow-color: var(--rmn-primary);
+}
+
+.mat-mdc-form-field.mat-accent {
+  --mat-select-focused-arrow-color: var(--rmn-secondary);
+}
+
+.mat-mdc-standard-chip.mat-mdc-chip-selected.mat-primary, .mat-mdc-standard-chip.mat-mdc-chip-highlighted.mat-primary {
+  --mat-chip-elevated-container-color: var(--rmn-primary);
+  --mat-chip-elevated-disabled-container-color: var(--rmn-primary);
+  --mat-chip-elevated-selected-container-color: var(--rmn-primary);
+  --mat-chip-flat-disabled-selected-container-color: var(--rmn-primary);
+}
+
+.mat-mdc-standard-chip.mat-mdc-chip-selected.mat-accent, .mat-mdc-standard-chip.mat-mdc-chip-highlighted.mat-accent {
+  --mat-chip-elevated-container-color: var(--rmn-secondary);
+  --mat-chip-elevated-disabled-container-color: var(--rmn-secondary);
+  --mat-chip-elevated-selected-container-color: var(--rmn-secondary);
+  --mat-chip-flat-disabled-selected-container-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-slide-toggle-selected-focus-state-layer-color: var(--rmn-primary);
+  --mat-slide-toggle-selected-handle-color: var(--rmn-primary);
+  --mat-slide-toggle-selected-hover-state-layer-color: var(--rmn-primary);
+  --mat-slide-toggle-selected-pressed-state-layer-color: var(--rmn-primary);
+  --mat-slide-toggle-selected-focus-handle-color: var(--rmn-primary);
+  --mat-slide-toggle-selected-hover-handle-color: var(--rmn-primary);
+  --mat-slide-toggle-selected-pressed-handle-color: var(--rmn-primary);
+}
+
+.mat-mdc-slide-toggle.mat-accent {
+  --mat-slide-toggle-selected-focus-state-layer-color: var(--rmn-secondary);
+  --mat-slide-toggle-selected-handle-color: var(--rmn-secondary);
+  --mat-slide-toggle-selected-hover-state-layer-color: var(--rmn-secondary);
+  --mat-slide-toggle-selected-pressed-state-layer-color: var(--rmn-secondary);
+  --mat-slide-toggle-selected-focus-handle-color: var(--rmn-secondary);
+  --mat-slide-toggle-selected-hover-handle-color: var(--rmn-secondary);
+  --mat-slide-toggle-selected-pressed-handle-color: var(--rmn-secondary);
+}
+
+.mat-mdc-radio-button.mat-primary {
+  --mat-radio-checked-ripple-color: var(--rmn-primary);
+  --mat-radio-selected-focus-icon-color: var(--rmn-primary);
+  --mat-radio-selected-hover-icon-color: var(--rmn-primary);
+  --mat-radio-selected-icon-color: var(--rmn-primary);
+  --mat-radio-selected-pressed-icon-color: var(--rmn-primary);
+}
+
+.mat-mdc-radio-button.mat-accent {
+  --mat-radio-checked-ripple-color: var(--rmn-secondary);
+  --mat-radio-selected-focus-icon-color: var(--rmn-secondary);
+  --mat-radio-selected-hover-icon-color: var(--rmn-secondary);
+  --mat-radio-selected-icon-color: var(--rmn-secondary);
+  --mat-radio-selected-pressed-icon-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-slider-active-track-color: var(--rmn-primary);
+  --mat-slider-focus-handle-color: var(--rmn-primary);
+  --mat-slider-handle-color: var(--rmn-primary);
+  --mat-slider-hover-handle-color: var(--rmn-primary);
+  --mat-slider-focus-state-layer-color: color-mix(in srgb, var(--rmn-primary) 12%, transparent);
+  --mat-slider-hover-state-layer-color: color-mix(in srgb, var(--rmn-primary) 4%, transparent);
+  --mat-slider-inactive-track-color: var(--rmn-primary);
+  --mat-slider-ripple-color: var(--rmn-primary);
+  --mat-slider-with-tick-marks-inactive-container-color: var(--rmn-primary);
+}
+
+.mat-accent {
+  --mat-slider-active-track-color: var(--rmn-secondary);
+  --mat-slider-focus-handle-color: var(--rmn-secondary);
+  --mat-slider-handle-color: var(--rmn-secondary);
+  --mat-slider-hover-handle-color: var(--rmn-secondary);
+  --mat-slider-focus-state-layer-color: color-mix(in srgb, var(--rmn-secondary) 12%, transparent);
+  --mat-slider-hover-state-layer-color: color-mix(in srgb, var(--rmn-secondary) 4%, transparent);
+  --mat-slider-inactive-track-color: var(--rmn-secondary);
+  --mat-slider-ripple-color: var(--rmn-secondary);
+  --mat-slider-with-tick-marks-inactive-container-color: var(--rmn-secondary);
+}
+
+.mdc-list-item__start,
+.mdc-list-item__end {
+  --mat-radio-checked-ripple-color: var(--rmn-primary);
+  --mat-radio-selected-focus-icon-color: var(--rmn-primary);
+  --mat-radio-selected-hover-icon-color: var(--rmn-primary);
+  --mat-radio-selected-icon-color: var(--rmn-primary);
+  --mat-radio-selected-pressed-icon-color: var(--rmn-primary);
+}
+
+.mat-accent .mdc-list-item__start,
+.mat-accent .mdc-list-item__end {
+  --mat-radio-checked-ripple-color: var(--rmn-secondary);
+  --mat-radio-selected-focus-icon-color: var(--rmn-secondary);
+  --mat-radio-selected-hover-icon-color: var(--rmn-secondary);
+  --mat-radio-selected-icon-color: var(--rmn-secondary);
+  --mat-radio-selected-pressed-icon-color: var(--rmn-secondary);
+}
+
+.mat-mdc-list-option {
+  --mat-checkbox-selected-focus-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-hover-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-pressed-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-focus-state-layer-color: var(--rmn-primary);
+  --mat-checkbox-selected-hover-state-layer-color: var(--rmn-primary);
+  --mat-checkbox-selected-pressed-state-layer-color: var(--rmn-primary);
+}
+
+.mat-mdc-list-option.mat-accent {
+  --mat-checkbox-selected-focus-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-hover-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-pressed-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-focus-state-layer-color: var(--rmn-secondary);
+  --mat-checkbox-selected-hover-state-layer-color: var(--rmn-secondary);
+  --mat-checkbox-selected-pressed-state-layer-color: var(--rmn-secondary);
+}
+
+.mat-mdc-list-base.mat-mdc-list-base .mdc-list-item--selected .mdc-list-item__primary-text,
+.mat-mdc-list-base.mat-mdc-list-base .mdc-list-item--selected .mdc-list-item__start,
+.mat-mdc-list-base.mat-mdc-list-base .mdc-list-item--activated .mdc-list-item__primary-text,
+.mat-mdc-list-base.mat-mdc-list-base .mdc-list-item--activated .mdc-list-item__start {
+  color: var(--rmn-primary);
+}
+
+.mat-mdc-tab-group,
+.mat-mdc-tab-nav-bar {
+  --mat-tab-active-label-text-color: var(--rmn-primary);
+  --mat-tab-active-ripple-color: var(--rmn-primary);
+  --mat-tab-inactive-ripple-color: var(--rmn-primary);
+  --mat-tab-active-focus-label-text-color: var(--rmn-primary);
+  --mat-tab-active-hover-label-text-color: var(--rmn-primary);
+  --mat-tab-active-focus-indicator-color: var(--rmn-primary);
+  --mat-tab-active-hover-indicator-color: var(--rmn-primary);
+  --mat-tab-active-indicator-color: var(--rmn-primary);
+}
+
+.mat-mdc-tab-group.mat-accent,
+.mat-mdc-tab-nav-bar.mat-accent {
+  --mat-tab-active-label-text-color: var(--rmn-secondary);
+  --mat-tab-active-ripple-color: var(--rmn-secondary);
+  --mat-tab-inactive-ripple-color: var(--rmn-secondary);
+  --mat-tab-active-focus-label-text-color: var(--rmn-secondary);
+  --mat-tab-active-hover-label-text-color: var(--rmn-secondary);
+  --mat-tab-active-focus-indicator-color: var(--rmn-secondary);
+  --mat-tab-active-hover-indicator-color: var(--rmn-secondary);
+  --mat-tab-active-indicator-color: var(--rmn-secondary);
+}
+
+.mat-mdc-tab-group.mat-background-primary,
+.mat-mdc-tab-nav-bar.mat-background-primary {
+  --mat-tab-background-color: var(--rmn-primary);
+}
+
+.mat-mdc-tab-group.mat-background-accent,
+.mat-mdc-tab-nav-bar.mat-background-accent {
+  --mat-tab-background-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-checkbox-selected-focus-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-hover-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-pressed-icon-color: var(--rmn-secondary);
+  --mat-checkbox-selected-focus-state-layer-color: var(--rmn-secondary);
+  --mat-checkbox-selected-hover-state-layer-color: var(--rmn-secondary);
+  --mat-checkbox-selected-pressed-state-layer-color: var(--rmn-secondary);
+}
+
+.mat-mdc-checkbox.mat-primary {
+  --mat-checkbox-selected-focus-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-hover-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-pressed-icon-color: var(--rmn-primary);
+  --mat-checkbox-selected-focus-state-layer-color: var(--rmn-primary);
+  --mat-checkbox-selected-hover-state-layer-color: var(--rmn-primary);
+  --mat-checkbox-selected-pressed-state-layer-color: var(--rmn-primary);
+}
+
+.mat-mdc-button.mat-primary,
+.mat-mdc-unelevated-button.mat-primary,
+.mat-mdc-raised-button.mat-primary,
+.mat-mdc-outlined-button.mat-primary,
+.mat-tonal-button.mat-primary {
+  --mat-button-filled-container-color: var(--rmn-primary);
+  --mat-button-outlined-label-text-color: var(--rmn-primary);
+  --mat-button-outlined-ripple-color: color-mix(in srgb, var(--rmn-primary) 12%, transparent);
+  --mat-button-outlined-state-layer-color: var(--rmn-primary);
+  --mat-button-protected-container-color: var(--rmn-primary);
+  --mat-button-text-label-text-color: var(--rmn-primary);
+  --mat-button-text-ripple-color: color-mix(in srgb, var(--rmn-primary) 12%, transparent);
+  --mat-button-text-state-layer-color: var(--rmn-primary);
+  --mat-button-tonal-container-color: var(--rmn-primary);
+}
+
+.mat-mdc-button.mat-accent,
+.mat-mdc-unelevated-button.mat-accent,
+.mat-mdc-raised-button.mat-accent,
+.mat-mdc-outlined-button.mat-accent,
+.mat-tonal-button.mat-accent {
+  --mat-button-filled-container-color: var(--rmn-secondary);
+  --mat-button-outlined-label-text-color: var(--rmn-secondary);
+  --mat-button-outlined-ripple-color: color-mix(in srgb, var(--rmn-secondary) 12%, transparent);
+  --mat-button-outlined-state-layer-color: var(--rmn-secondary);
+  --mat-button-protected-container-color: var(--rmn-secondary);
+  --mat-button-text-label-text-color: var(--rmn-secondary);
+  --mat-button-text-ripple-color: color-mix(in srgb, var(--rmn-secondary) 12%, transparent);
+  --mat-button-text-state-layer-color: var(--rmn-secondary);
+  --mat-button-tonal-container-color: var(--rmn-secondary);
+}
+
+.mat-mdc-icon-button.mat-primary {
+  --mat-icon-button-icon-color: var(--rmn-primary);
+  --mat-icon-button-state-layer-color: var(--rmn-primary);
+  --mat-icon-button-ripple-color: color-mix(in srgb, var(--rmn-primary) 12%, transparent);
+}
+
+.mat-mdc-icon-button.mat-accent {
+  --mat-icon-button-icon-color: var(--rmn-secondary);
+  --mat-icon-button-state-layer-color: var(--rmn-secondary);
+  --mat-icon-button-ripple-color: color-mix(in srgb, var(--rmn-secondary) 12%, transparent);
+}
+
+.mat-mdc-fab.mat-primary, .mat-mdc-mini-fab.mat-primary {
+  --mat-fab-container-color: var(--rmn-primary);
+  --mat-fab-ripple-color: color-mix(in srgb, var(--rmn-primary) 12%, transparent);
+  --mat-fab-small-container-color: var(--rmn-primary);
+}
+
+.mat-mdc-fab.mat-accent, .mat-mdc-mini-fab.mat-accent {
+  --mat-fab-container-color: var(--rmn-secondary);
+  --mat-fab-ripple-color: color-mix(in srgb, var(--rmn-secondary) 12%, transparent);
+  --mat-fab-small-container-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-progress-spinner-active-indicator-color: var(--rmn-primary);
+}
+
+.mat-accent {
+  --mat-progress-spinner-active-indicator-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-badge-background-color: var(--rmn-primary);
+}
+
+.mat-badge-accent {
+  --mat-badge-background-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-datepicker-calendar-date-in-range-state-background-color: color-mix(in srgb, var(--rmn-primary) 20%, transparent);
+  --mat-datepicker-calendar-date-in-comparison-range-state-background-color: color-mix(in srgb, var(--rmn-secondary) 20%, transparent);
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--rmn-primary);
+  --mat-datepicker-calendar-date-selected-disabled-state-background-color: color-mix(in srgb, var(--rmn-primary) 38%, transparent);
+  --mat-datepicker-calendar-date-focus-state-background-color: color-mix(in srgb, var(--rmn-primary) 12%, transparent);
+  --mat-datepicker-calendar-date-hover-state-background-color: color-mix(in srgb, var(--rmn-primary) 4%, transparent);
+  --mat-datepicker-toggle-active-state-icon-color: var(--rmn-primary);
+}
+
+.mat-datepicker-content.mat-accent, .mat-datepicker-toggle-active.mat-accent {
+  --mat-datepicker-calendar-date-in-range-state-background-color: color-mix(in srgb, var(--rmn-secondary) 20%, transparent);
+  --mat-datepicker-calendar-date-in-comparison-range-state-background-color: color-mix(in srgb, var(--rmn-secondary) 20%, transparent);
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--rmn-secondary);
+  --mat-datepicker-calendar-date-selected-disabled-state-background-color: color-mix(in srgb, var(--rmn-secondary) 38%, transparent);
+  --mat-datepicker-calendar-date-focus-state-background-color: color-mix(in srgb, var(--rmn-secondary) 12%, transparent);
+  --mat-datepicker-calendar-date-hover-state-background-color: color-mix(in srgb, var(--rmn-secondary) 4%, transparent);
+  --mat-datepicker-toggle-active-state-icon-color: var(--rmn-secondary);
+}
+
+.mat-datepicker-content.mat-warn, .mat-datepicker-toggle-active.mat-warn {
+  --mat-datepicker-calendar-date-in-comparison-range-state-background-color: color-mix(in srgb, var(--rmn-secondary) 20%, transparent);
+}
+
+.mat-icon.mat-primary {
+  --mat-icon-color: var(--rmn-primary);
+}
+
+.mat-icon.mat-accent {
+  --mat-icon-color: var(--rmn-secondary);
+}
+
+html {
+  --mat-stepper-header-selected-state-icon-background-color: var(--rmn-primary);
+  --mat-stepper-header-done-state-icon-background-color: var(--rmn-primary);
+  --mat-stepper-header-edit-state-icon-background-color: var(--rmn-primary);
+}
+
+.mat-step-header.mat-accent {
+  --mat-stepper-header-selected-state-icon-background-color: var(--rmn-secondary);
+  --mat-stepper-header-done-state-icon-background-color: var(--rmn-secondary);
+  --mat-stepper-header-edit-state-icon-background-color: var(--rmn-secondary);
+}
+
+.mat-toolbar.mat-primary {
+  --mat-toolbar-container-background-color: var(--rmn-primary);
+}
+
+.mat-toolbar.mat-accent {
+  --mat-toolbar-container-background-color: var(--rmn-secondary);
+}
