@@ -3,7 +3,7 @@ import { AfterViewInit, Component, ElementRef, NgZone, OnInit, ChangeDetectionSt
 import { Router } from '@angular/router';
 import { SocketHandler, SocketService } from 'src/app/services/socket.service';
 import { TemplateService } from 'src/app/services/template.service';
-import { RectangleService } from 'src/app/services/drawing/rectangle.service';
+import { RectangleService, isZone, noZone } from 'src/app/services/drawing/rectangle.service';
 import { SelectionService } from 'src/app/services/drawing/selection.service';
 import { EraserService } from 'src/app/services/drawing/eraser.service';
 import { NotificationService } from 'src/app/services/notification.service';
@@ -256,7 +256,8 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
   }
 
   showRectanglesNotificationError(){
-    this.notifyService.showError("Assurez-vous de définir le rectangle de notes.", "Erreur");
+    this.notifyService.showError(
+      "Tracez au moins une zone : identification ou questions.", "Erreur");
   }
 
   showNameNotificationError(){
@@ -268,18 +269,23 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
   }
 
   confirm() {
+    const identification = this.rectangleService.getIdentificationRectCoords();
+    const questions = this.rectangleService.getQuestionsRectCoords();
     if (this.templateName.trim() === '') {
         this.showNameNotificationError();
+    } else if (!isZone(identification) && !isZone(questions)) {
+        // nothing to read on the page: the recogniser would fall back on
+        // default boxes drawn for another page
+        this.showRectanglesNotificationError();
     } else {
         const formdata: FormData = new FormData();
         this.userService.addTokens(formdata);
         formdata.append('template_name', this.templateName);
-        formdata.append('matricule_box', JSON.stringify(this.rectangleService.getIdentificationRectCoords()));
-
-        const questionsRectCoords = this.rectangleService.getQuestionsRectCoords();
-        if (questionsRectCoords && questionsRectCoords.x1 != null) {
-            formdata.append('grade_box', JSON.stringify(questionsRectCoords));
-        }
+        // both zones, drawn or not: an erased zone sent as empty coordinates
+        // clears it on the server, a zone left out kept the old one, drawn
+        // again on the page by every render
+        formdata.append('matricule_box', JSON.stringify(identification ?? noZone()));
+        formdata.append('grade_box', JSON.stringify(questions ?? noZone()));
 
         formdata.append('template_id', this.templateService.getId());
         this.http.post<any>(`${SERVER_URL}templates/modify`, formdata).pipe(first()).subscribe(

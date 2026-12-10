@@ -260,14 +260,17 @@ def find_matricule(
 
         return index is not None
 
-    # find the id box
-    cropped = frame(grays[0], front_box)
-    if find_boxed_digits(grays[0], front_box):
-        cnts, _, pos = biggest_contour(cropped)
-        biggest_c = cnts[pos] if pos is not None else None
-    else:
-        biggest_c, ret = find_matricule_box_contours(
-            grays[0], front_box, find_digits, True, straighten=True)
+    # find the id box; a cover template without an identification zone has
+    # none (front_box None): the cover is skipped for the later pages
+    cropped = biggest_c = None
+    if front_box is not None:
+        cropped = frame(grays[0], front_box)
+        if find_boxed_digits(grays[0], front_box):
+            cnts, _, pos = biggest_contour(cropped)
+            biggest_c = cnts[pos] if pos is not None else None
+        else:
+            biggest_c, ret = find_matricule_box_contours(
+                grays[0], front_box, find_digits, True, straighten=True)
 
     def cover_is_enough():
         if not roster:

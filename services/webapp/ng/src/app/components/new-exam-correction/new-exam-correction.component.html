@@ -55,6 +55,9 @@
 }
                             </mat-select>
                         </mat-form-field>
+                        @if (!matriculeIsRead()) {
+                          <small class="q-alert">{{noIdZoneMessage}}</small>
+                        }
                         <app-help-tip key="wizard.templates"></app-help-tip>
                     </div>
                     <div class="next-button">
@@ -130,6 +133,11 @@
                                    (change)="updateQuestionsCount()" type="number" min="1" step="1" required [readonly]="nQuestionsReadOnly">
                             @if (nQuestionsReadOnly) {
 <div>
+                              @if (frontTemplateRendering) {
+<div class="info rendering-info">
+                                <small>Rendu du template {{selectedFrontTemplateName}} en cours : le nombre de questions sera mis à jour dans quelques secondes.</small>
+                              </div>
+} @else {
                               @if (this.nQuestions>0) {
 <div class="info">
                                 <small>Ce nombre est fixé par le template de la page de garde.</small>
@@ -144,6 +152,7 @@
 
                                 <small class="q-alert">Veuillez sélectionner un rectangle qui permet de reconnaitre les boites des questions pour le template {{selectedFrontTemplateName}}.</small>
                               
+}
 }
                             </div>
 }

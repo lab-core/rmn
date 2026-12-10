@@ -96,6 +96,11 @@ def apply_template_boxes(box_grade_list, box_matricule_list, regular_box_matricu
     ``later_pages`` False (the job's ``matricule_on_later_pages``): no box at
     all on the pages after the cover, not even the default one, so the
     matricule is read on the cover page only.
+
+    A cover template without an identification zone has no box on the cover:
+    the cover is skipped and the matricule is read on the later pages. The
+    default box used to be read there, a region of a page it was not drawn
+    for, and its digits were mixed with the ones of the later pages.
     """
     def rounded(values, default):
         return tuple(round(x, 2) for x in values) if values is not None else default
@@ -103,5 +108,5 @@ def apply_template_boxes(box_grade_list, box_matricule_list, regular_box_matricu
     matricule_box['exam']['regular'] = (
         rounded(regular_box_matricule_list, DEFAULT_MATRICULE_BOX['exam']['regular'])
         if later_pages else None)
-    matricule_box['exam']['front'] = rounded(box_matricule_list, DEFAULT_MATRICULE_BOX['exam']['front'])
+    matricule_box['exam']['front'] = rounded(box_matricule_list, None)
     grade_box['exam']['grade'] = rounded(box_grade_list, DEFAULT_GRADE_BOX['exam']['grade'])

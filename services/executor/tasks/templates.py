@@ -17,6 +17,20 @@ print = timestamped_print
 
 
 def process_template(db, storage, sio, temp_id, WORK_TMP_DIR):
+    """Draw the zones of a template and count its question boxes.
+
+    The render flag the server set when it queued this render is cleared
+    whatever happens: the task form waits on it, and a failed render must not
+    keep it waiting (until the server's timeout).
+    """
+    try:
+        _render_template(db, storage, sio, temp_id, WORK_TMP_DIR)
+    finally:
+        db.get_collection("template").update_one(
+            {"template_id": temp_id}, {"$unset": {"render_queued_at": ""}})
+
+
+def _render_template(db, storage, sio, temp_id, WORK_TMP_DIR):
     template = db.get_collection("template").find_one({"template_id": temp_id})
     if not template:
         raise KeyError(f"Template {temp_id} not found in mongodb.")

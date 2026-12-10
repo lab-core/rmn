@@ -185,7 +185,9 @@ def test_template_boxes_fall_back_to_the_defaults():
     # the next job has no boxes: it must not inherit the previous job's
     runtime.apply_template_boxes(None, None, None)
     assert runtime.grade_box["exam"]["grade"] == DEFAULT_GRADE_BOX["exam"]["grade"]
-    assert runtime.matricule_box["exam"]["front"] == DEFAULT_MATRICULE_BOX["exam"]["front"]
+    # a cover template without identification zone: the cover is skipped,
+    # not read at the default box
+    assert runtime.matricule_box["exam"]["front"] is None
 
 
 def test_a_job_without_later_pages_template_has_no_later_pages_box():

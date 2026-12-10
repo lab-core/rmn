@@ -171,7 +171,7 @@ describe('TemplateEditorComponent', () => {
     http.expectNone('/api/templates/modify');
   });
 
-  it('confirm sends the name and boxes, the grade box only when drawn', () => {
+  it('confirm sends the name and both boxes, an erased one as empty coordinates', () => {
     create();
     component.templateName = 'Exam v2';
     component.confirm();
@@ -181,7 +181,8 @@ describe('TemplateEditorComponent', () => {
     expect(form.get('template_id')).toBe('t1');
     expect(form.get('template_name')).toBe('Exam v2');
     expect(JSON.parse(form.get('matricule_box') as string)).toEqual({ x1: 5, x2: 85, y1: 15, y2: 35 });
-    expect(form.has('grade_box')).toBeFalse();
+    // not drawn (or erased): sent empty, so the server drops the old one
+    expect(JSON.parse(form.get('grade_box') as string)).toEqual({ x1: null, x2: null, y1: null, y2: null });
     req.flush({ response: 'OK' });
     expect(component.disabled).toBeTrue();
     expect(notification.showInfo).toHaveBeenCalledWith(jasmine.stringContaining('rendu'), 'Sauvegardé');
@@ -192,6 +193,20 @@ describe('TemplateEditorComponent', () => {
     form = req.request.body as FormData;
     expect(JSON.parse(form.get('grade_box') as string)).toEqual({ x1: 82, x2: 96, y1: 15, y2: 55 });
     req.flush({ response: 'OK' });
+  });
+
+  it('confirm refuses a template without any zone', () => {
+    create();
+    rectangles.resetRects();
+    component.confirm();
+    expect(notification.showError).toHaveBeenCalledWith(jasmine.stringContaining('au moins une zone'), 'Erreur');
+    http.expectNone('/api/templates/modify');
+
+    // the questions zone alone is enough
+    rectangles.setquestionsRectCoords({ x1: 82, x2: 96, y1: 15, y2: 55 });
+    component.confirm();
+    const form = http.expectOne('/api/templates/modify').request.body as FormData;
+    expect(JSON.parse(form.get('matricule_box') as string)).toEqual({ x1: null, x2: null, y1: null, y2: null });
   });
 
   it('a rendered template is downloaded again and re-enables the editor', async () => {

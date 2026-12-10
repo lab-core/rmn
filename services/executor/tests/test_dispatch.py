@@ -564,6 +564,44 @@ def test_an_unknown_template_is_refused(tmp_path: Path, mongo_db: Any) -> None:
         templates.process_template(Database(), Storage(), MagicMock(), "nope", tmp_path)
 
 
+def test_the_render_flag_is_cleared_once_rendered(
+    tmp_path: Path, storage_root: Path, mongo_db: Any
+) -> None:
+    # the task form waits on it before taking the number of questions
+    file_id = _template_png(storage_root, [])
+    mongo_db["template"].insert_one(
+        {
+            "template_id": "front",
+            "user_id": "teacher",
+            "template_file_id": file_id,
+            "render_queued_at": "queued",
+        }
+    )
+
+    templates.process_template(Database(), Storage(), MagicMock(), "front", tmp_path)
+
+    record = mongo_db["template"].find_one({"template_id": "front"})
+    assert "render_queued_at" not in record
+
+
+def test_a_failed_render_clears_its_flag_too(tmp_path: Path, mongo_db: Any) -> None:
+    # the image is gone: the render fails, the form must not wait on it
+    mongo_db["template"].insert_one(
+        {
+            "template_id": "gone",
+            "user_id": "teacher",
+            "template_file_id": "templates/gone.png",
+            "render_queued_at": "queued",
+        }
+    )
+
+    with pytest.raises(Exception):
+        templates.process_template(Database(), Storage(), MagicMock(), "gone", tmp_path)
+
+    record = mongo_db["template"].find_one({"template_id": "gone"})
+    assert "render_queued_at" not in record
+
+
 # -------------------------------------------------------------- queue loop
 
 
