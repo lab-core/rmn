@@ -10,57 +10,75 @@
       </svg>
     </div>
     <div class="tools-container">
-      <div class="template-name-div">
-        <h3><u>Nom du template:</u></h3>
+      <section class="panel-section template-name-div">
+        <label class="section-label" for="template_name">Nom du template</label>
         <input type="text" id="template_name" [(ngModel)]="this.templateName" [readonly]="locked">
-      </div>
+      </section>
       @if (!locked) {
-        <div class="tools-options-container">
-          <mat-button-toggle-group class="tools-toggle-group" [(ngModel)]="toolType" aria-label="Font Style">
+        <section class="panel-section tools-options-container">
+          <span class="section-label">Outil</span>
+          <mat-button-toggle-group class="tools-toggle-group" vertical [(ngModel)]="toolType" aria-label="Outil de dessin">
             <mat-button-toggle value="rectangle" (change)="onToolChange($event.value)">
               <mat-icon>crop_square</mat-icon>
               Rectangles
             </mat-button-toggle>
             <mat-button-toggle value="selection" (change)="onToolChange($event.value)">
-              <mat-icon>select_all</mat-icon>
-              Selection
+              <mat-icon>open_with</mat-icon>
+              Sélection
             </mat-button-toggle>
             <mat-button-toggle value="delete" (change)="onToolChange($event.value)">
-              <mat-icon>clear</mat-icon>
-              Supression
+              <mat-icon>delete_outline</mat-icon>
+              Suppression
             </mat-button-toggle>
           </mat-button-toggle-group>
-        </div>
+        </section>
       }
       @if (toolType == 'rectangle') {
-        <div class="rectangle-options-container">
+        <section class="panel-section rectangle-options-container">
           @if (!locked) {
-            <button [ngClass]="this.identificationActive ? 'identification-button active' : 'identification-button'" (click)="setIdentificationRect()">Identification</button>
-            <button [ngClass]="this.questionsActive ? 'questions-button active' : 'questions-button'" (click)="setQuestionsRect()">Questions</button>
-            <app-help-tip key="template.zones"></app-help-tip>
+            <div class="section-header">
+              <span class="section-label">Zone à tracer</span>
+              <app-help-tip key="template.zones"></app-help-tip>
+            </div>
+            <button type="button" class="zone-button identification-button"
+              [class.active]="identificationActive" [attr.aria-pressed]="identificationActive"
+              (click)="setIdentificationRect()">
+              <span class="zone-swatch"></span>
+              <span class="zone-text">Identification</span>
+              <mat-icon class="zone-check">check_circle</mat-icon>
+            </button>
+            <button type="button" class="zone-button questions-button"
+              [class.active]="questionsActive" [attr.aria-pressed]="questionsActive"
+              (click)="setQuestionsRect()">
+              <span class="zone-swatch"></span>
+              <span class="zone-text">Questions</span>
+              <mat-icon class="zone-check">check_circle</mat-icon>
+            </button>
           }
           @if (nQuestions >= 0) {
             <div class="question-container">
+              <mat-icon>format_list_numbered</mat-icon>
               <p>Nombre de questions: {{nQuestions}}</p>
             </div>
           }
-        </div>
+        </section>
       }
-      @if (toolType != 'rectangle') {
-        <div class="selection-options-container"></div>
-      }
+      <div class="panel-spacer"></div>
       @if (!locked) {
         <div class="confirmation-container">
           <app-help-hover key="template.confirm">
-            <button class="confirmation-button" mat-flat-button color="accent" [disabled]="disabled" (click)="confirm()">Confirmer</button>
+            <button class="confirmation-button" mat-flat-button [disabled]="disabled" (click)="confirm()">
+              <mat-icon>check</mat-icon>
+              Confirmer
+            </button>
           </app-help-hover>
         </div>
       } @else {
         <div class="confirmation-container">
-          <p class="read-only-note">Ce template est en lecture seule.</p>
+          <p class="read-only-note"><mat-icon>lock</mat-icon>Ce template est en lecture seule.</p>
         </div>
       }
     </div>
   </div>
 </div>
-<button mat-button (click)="reroute(true)" class="back-button"><mat-icon>arrow_back_ios</mat-icon></button>
+<button mat-button (click)="reroute(true)" class="back-button" aria-label="Retour aux templates"><mat-icon>arrow_back_ios</mat-icon></button>
