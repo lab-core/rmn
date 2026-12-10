@@ -32,19 +32,18 @@
 
 mat-card {
   width: 100%;
-  border: 1px solid rgb(157, 156, 157);
-  border-radius: 50px;
+  border: none;
+  border-radius: var(--rmn-radius-lg);
+  overflow: hidden;
   text-align: center;
   padding: 0;
-  box-shadow: 0 5px 10px 0px rgb(0 0 0 / 10%);
+  box-shadow: var(--rmn-shadow);
 }
 
   mat-card-title{
-    background-color: #1aebb6;
+    background-color: var(--rmn-primary);
     padding: 80px 24px 30px;
-    color:#000000;
-    border-top-left-radius: 50px;
-    border-top-right-radius: 50px;
+    color: #ffffff;
     font-size: clamp(1.5rem, 7vw, 2.5rem);
     line-height: 1.2;
     font-weight: 100;
@@ -66,26 +65,20 @@ mat-card {
   .login-button{
     margin-top: 8%;
     padding: 12px;
-    border-radius: 10px;
+    border-radius: var(--rmn-radius);
     font-weight: 500;
     width: 80%;
     height: auto;
     min-height: 56px;
-    background-color: #0051ff;
-    color: white;
-    font-size: clamp(1.1rem, 5vw, 1.85rem);
-    transition: 0.3s;
-
-
-    box-shadow: 0 1.5px 5px 0px rgb(52 52 52 / 70%);
-    -moz-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52 0.7);
-    -webkit-box-shadow: 0 1.5px 5px 0px rgb(52 52 52 / 70%);
-    -o-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52, 0.7);
-    -ms-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52, 0.7);
+    --mat-button-filled-container-color: var(--rmn-primary);
+    --mat-button-filled-label-text-color: #ffffff;
+    font-size: clamp(1.1rem, 5vw, 1.5rem);
+    letter-spacing: 0.04em;
+    box-shadow: var(--rmn-shadow-button);
   }
   .login-button:hover{
-    background: -webkit-linear-gradient(right,#2e59e9, #21d4fd);
-    transition: 0.3s;
+    filter: brightness(1.1);
+    box-shadow: var(--rmn-shadow-hover);
   }
 
   .email{
@@ -103,8 +96,7 @@ mat-card {
   }
 
   .icon-display {
-    transform: scale(1);
-    color: #000000;
+    color: var(--rmn-muted);
     font-size: 24px;
   }
 

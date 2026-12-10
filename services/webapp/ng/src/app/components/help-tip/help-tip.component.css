@@ -8,7 +8,7 @@
 
 .help-tip {
   display: inline-flex;
-  color: #3f51b5;
+  color: var(--rmn-primary);
   opacity: 0.7;
   margin: 0 4px;
   cursor: help;

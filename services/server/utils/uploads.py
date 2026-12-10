@@ -19,13 +19,37 @@ def temp_upload_path(filename):
     return TEMP_FOLDER.joinpath(f"{uuid.uuid4()}_{secure_filename(filename or '') or 'upload'}")
 
 
+def to_utf8(file_name):
+    """Rewrite ``file_name`` in UTF-8 when it is not already.
+
+    A csv saved by an old Excel is in Latin-1 (cp1252): pandas, which reads
+    UTF-8, failed on its first accent and the task was refused without a
+    reason. A byte-order mark is kept out, as Moodle writes none.
+    """
+    with open(file_name, "rb") as f:
+        raw = f.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", errors="replace")
+    else:
+        if not raw.startswith(b"\xef\xbb\xbf"):
+            return
+    with open(file_name, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
 def save_csv(file_name, notes_file_id):
+    """Store the uploaded csv as ``notes_file_id``, in UTF-8 with commas."""
+    to_utf8(file_name)
     # Check if separated by ; or , -> and transform to real csv (,) if needed
     df_comma = pd.read_csv(file_name, nrows=1, sep=",")
     df_semi = pd.read_csv(file_name, nrows=1, sep=";")
     if df_semi.shape[1] > df_comma.shape[1]:
-        df_semi = pd.read_csv(file_name, sep=";")
-        df_semi.to_csv(file_name)  # save with a ',' separator
+        # as text: a number would lose the leading 0 of a matricule, and the
+        # index is not a column of the export
+        df_semi = pd.read_csv(file_name, sep=";", dtype=str, keep_default_na=False)
+        df_semi.to_csv(file_name, index=False)  # save with a ',' separator
     return storage.move_to(file_name, notes_file_id)
 
 

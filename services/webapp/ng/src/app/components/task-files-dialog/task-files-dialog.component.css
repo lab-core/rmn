@@ -15,7 +15,7 @@
     display: flex;
     flex-direction: column;
     margin-left: 5%;
-    border: 2px solid #000000;
+    border: 1px solid var(--rmn-border);
 }
 
 .file-container {
