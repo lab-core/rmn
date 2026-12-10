@@ -131,7 +131,8 @@ tr.element-row:hover {
 }
 .refresh-button > mat-icon:hover {
     cursor: pointer;
-    transform: scale(1.1,1.1);
+    filter: brightness(1.08);
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 /********************************/
@@ -180,13 +181,9 @@ mat-progress-spinner {
     justify-content: space-between;
 
     background-color: #ffffff;
-    border-radius: 25px;
-    border: 2px solid gray;
-    box-shadow: 0 5px 10px 0px rgb(0 0 0 / 70%);
-    -moz-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.7);
-    -webkit-box-shadow: 0 5px 10px 0px rgb(0 0 0 / 70%);
-    -o-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.7);
-    -ms-box-shadow: 0 5px 10px 0px rgba(0, 0, 0, 0.7);
+    border-radius: var(--rmn-radius-lg);
+    border: 1px solid var(--rmn-border);
+    box-shadow: var(--rmn-shadow);
 }
 
 .task-container:hover {
@@ -246,7 +243,7 @@ mat-progress-spinner {
 .reading-running {
   font-size: 13px;
   font-weight: 500;
-  color: #1976d2;
+  color: var(--rmn-secondary);
 }
 
 /* below that, the table needs the margins to keep its buttons in sight */

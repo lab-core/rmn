@@ -43,10 +43,10 @@ h3 {
 }
 
 .replace-zip-button {
-  border-radius: 5px;
+  border-radius: var(--rmn-radius);
   width: 100%;
   margin-top: 16px;
-  box-shadow: 0 1.5px 5px 0px rgb(52 52 52 / 70%);
+  box-shadow: var(--rmn-shadow-button);
 }
 
 .upload-container {

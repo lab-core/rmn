@@ -39,49 +39,43 @@ input {
 
 
 .confirm-button{
-    border-radius: 10px;
+    border-radius: var(--rmn-radius);
     width: fit-content;
-    background-color: #005FB4;
+    background-color: var(--rmn-secondary);
     color:white;
     font-size: 100%;
     transition: 0.3s;
 
 
-    box-shadow: 0 1.5px 5px 0px rgb(52 52 52 / 70%);
-    -moz-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52 0.7);
-    -webkit-box-shadow: 0 1.5px 5px 0px rgb(52 52 52 / 70%);
-    -o-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52, 0.7);
-    -ms-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52, 0.7);
+    box-shadow: var(--rmn-shadow-button);
 }
 
 .confirm-button:hover{
     color: white;
     background-color: #00315C;
-    border: 2px solid black;
-    transform: scale(1.05,1.05);
+    border: 1px solid var(--rmn-border);
+    filter: brightness(1.08);
     transition: 0.3s;
+    box-shadow: var(--rmn-shadow-hover);
 }
 
 
 .cancel-button{
-    border-radius: 10px;
+    border-radius: var(--rmn-radius);
     width: fit-content;
-    background-color: #f02853;
+    background-color: var(--rmn-danger);
     color:white;
     font-size: 100%;
     transition: 0.3s;
 
 
-    box-shadow: 0 1.5px 5px 0px rgb(52 52 52 / 70%);
-    -moz-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52 0.7);
-    -webkit-box-shadow: 0 1.5px 5px 0px rgb(52 52 52 / 70%);
-    -o-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52, 0.7);
-    -ms-box-shadow: 0 1.5px 5px 0px rgba(52, 52, 52, 0.7);
+    box-shadow: var(--rmn-shadow-button);
 }
 
 .cancel-button:hover{
     background-color: #BB190C;
-    border: 2px solid black;
-    transform: scale(1.05,1.05);
+    border: 1px solid var(--rmn-border);
+    filter: brightness(1.08);
     transition: 0.3s;
+    box-shadow: var(--rmn-shadow-hover);
 }
