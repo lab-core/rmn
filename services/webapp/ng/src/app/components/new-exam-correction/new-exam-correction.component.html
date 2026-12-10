@@ -138,6 +138,11 @@
                                 <small>Rendu du template {{selectedFrontTemplateName}} en cours : le nombre de questions sera mis à jour dans quelques secondes.</small>
                               </div>
 } @else {
+                              @if (frontTemplateCountUnknown) {
+
+                                <small class="q-alert">{{countUnknownMessage()}}</small>
+
+} @else {
                               @if (this.nQuestions>0) {
 <div class="info">
                                 <small>Ce nombre est fixé par le template de la page de garde.</small>
@@ -152,6 +157,7 @@
 
                                 <small class="q-alert">Veuillez sélectionner un rectangle qui permet de reconnaitre les boites des questions pour le template {{selectedFrontTemplateName}}.</small>
                               
+}
 }
 }
                             </div>
