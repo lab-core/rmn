@@ -381,7 +381,9 @@ def test_without_a_source_both_files_are_still_required(client, user_factory, lo
 
 
 
-def test_a_task_is_created_without_copies(client, user_factory, login, app_module_fixture, storage_root):
+def test_a_task_is_created_without_copies(
+    client, user_factory, login, app_module_fixture, storage_root
+):
     # the copies are optional: the task gets an empty zip, as from the webapp
     user_factory("alice")
     token = login("alice")
@@ -393,7 +395,10 @@ def test_a_task_is_created_without_copies(client, user_factory, login, app_modul
         "n_pages_per_question": json.dumps([["Q1", 2]]),
         "n_max_points_per_question": json.dumps([["Q1", 10]]),
         "bonus_enabled_map": json.dumps([["Q1", False]]),
-        "notes_csv_file": (io.BytesIO(b"Identifiant,Nom complet,Matricule,Note\nP1,A,1234567,\n"), "notes.csv"),
+        "notes_csv_file": (
+            io.BytesIO(b"Identifiant,Nom complet,Matricule,Note\nP1,A,1234567,\n"),
+            "notes.csv",
+        ),
     }
     resp = client.post("/jobs/evaluate", data=data, content_type="multipart/form-data")
     assert resp.status_code == 200, resp.data

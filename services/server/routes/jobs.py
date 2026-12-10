@@ -402,7 +402,9 @@ def evaluate(user_id):
             )
         elif "zip_file" not in request.files:
             # no copies: an empty zip, what the executor gets from the webapp
-            empty_zip = storage.abs_path(os.path.join("zips", job_id, f"{uuid.uuid4()}.zip"))
+            empty_zip = storage.abs_path(
+                os.path.join("zips", job_id, f"{uuid.uuid4()}.zip")
+            )
             os.makedirs(os.path.dirname(empty_zip), exist_ok=True)
             zipfile.ZipFile(empty_zip, "w").close()
         else:
