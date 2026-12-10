@@ -123,8 +123,9 @@ def evaluate(user_id):
     Form fields: the templates, the per-question pages, points and bonus, the
     name and the switches (``matricule_on_later_pages`` "false": no template
     for the later pages, the matricule is read on the cover page only);
-    files: ``zip_file`` (the copies) and ``notes_csv_file`` (the Moodle
-    export).
+    files: ``zip_file`` (the copies, optional: without it the task gets an
+    empty zip and the copies come later) and ``notes_csv_file`` (the Moodle
+    export, required).
 
     ``notes_csv_file`` may be given several times, one Moodle export per
     assignment: the task keeps them in one csv and splits its notes and
@@ -222,20 +223,15 @@ def evaluate(user_id):
             status=400,
         )
 
-    inherited = {
-        "notes_csv_file": source_csv is not None,
-        "zip_file": bool(source_zips or source_copies),
-    }
-    missing = {
-        "notes_csv_file": "la liste de classe (csv) n'a pas été reçue.",
-        "zip_file": "les copies (zip) n'ont pas été reçues.",
-    }
-    for file_field, message in missing.items():
-        if file_field not in request.files and not inherited[file_field]:
-            return Response(
-                response=json.dumps({"response": f"Error: {message}"}),
-                status=400,
-            )
+    # the class list is required; the copies are not: a task created without
+    # them gets an empty zip, as the webapp sends one (the copies come later)
+    if "notes_csv_file" not in request.files and source_csv is None:
+        return Response(
+            response=json.dumps(
+                {"response": "Error: la liste de classe (csv) n'a pas été reçue."}
+            ),
+            status=400,
+        )
 
     # several Moodle exports, one per assignment: read now, so that a student
     # found in two of them is asked about before anything is created
@@ -404,6 +400,11 @@ def evaluate(user_id):
             zip_stored_copies(
                 source_copies, os.path.join("zips", job_id, f"{uuid.uuid4()}.zip")
             )
+        elif "zip_file" not in request.files:
+            # no copies: an empty zip, what the executor gets from the webapp
+            empty_zip = storage.abs_path(os.path.join("zips", job_id, f"{uuid.uuid4()}.zip"))
+            os.makedirs(os.path.dirname(empty_zip), exist_ok=True)
+            zipfile.ZipFile(empty_zip, "w").close()
         else:
             zip_file = request.files.get("zip_file")
             random_id = uuid.uuid4()
