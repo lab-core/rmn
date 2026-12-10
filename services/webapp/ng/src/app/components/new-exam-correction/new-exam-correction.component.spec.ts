@@ -550,6 +550,62 @@ describe('NewExamCorrectionComponent', () => {
     await create([{ ...TEMPLATES[0], n_questions: null }, TEMPLATES[1]]);
     expect(component.nQuestions).toBe(2);
     expect(component.nPagesPerQuestion.get('Q1')).toBe(2);
+    expect(component.frontTemplateCountUnknown).toBeFalse();
+  });
+
+  it('a template never counted says how to count it, not to draw a zone', async () => {
+    await create([{ ...TEMPLATES[0], n_questions: null }, TEMPLATES[1]]);
+    component.taskName = 'Quiz';
+    component.csvName = 'notes.csv';
+    component.csvs = [new File([''], 'notes.csv')];
+    component.selectedRegularTemplate = 't2';
+    selectFront();
+    fixture.detectChanges();
+    expect(component.nQuestions).toBe(0);
+    const alerts = fixture.nativeElement.querySelectorAll('.q-alert');
+    expect(alerts.length).toBe(1);
+    expect(alerts[0].textContent).toContain('Front est inconnu');
+    expect(alerts[0].textContent).toContain("l'éditeur de templates");
+
+    await component.createTask();
+    expect(notification.showError).toHaveBeenCalledWith(
+      jasmine.stringContaining('Front est inconnu'), 'ERREUR');
+    expect(tasks.addTask).not.toHaveBeenCalled();
+
+    // a draft without questions on such a template says the same
+    localStorage.setItem('newTask', JSON.stringify({ name: 'Draft', frontTemplate: 't1', nQuestions: -1 }));
+    component.loadTask();
+    component.syncFrontTemplate();
+    expect(component.nQuestions).toBe(0);
+    expect(component.frontTemplateCountUnknown).toBeTrue();
+    expect(JSON.parse(localStorage.getItem('newTask')).nQuestions).toBe(0);  // saved
+
+    // counted since: its questions are taken
+    component.templates = [{ ...TEMPLATES[0] }, TEMPLATES[1]] as unknown as typeof component.templates;
+    component.syncFrontTemplate();
+    expect(component.frontTemplateCountUnknown).toBeFalse();
+    expect(component.nQuestions).toBe(3);
+  });
+
+  it('an uncounted template\'s warning does not outlive it', async () => {
+    await create([{ ...TEMPLATES[0], n_questions: null },
+                  { ...TEMPLATES[1], rendering: true }], c => c.renderPollMs = 0);
+    selectFront();
+    expect(component.frontTemplateCountUnknown).toBeTrue();
+
+    // another template, still rendering: not the first one's warning
+    component.selectedFrontTemplate = 't2';
+    component.onQuestionIndexChange({ value: 't2', source: { id: 'mat-select-0' } } as never);
+    expect(component.frontTemplateRendering).toBeTrue();
+    expect(component.frontTemplateCountUnknown).toBeFalse();
+
+    // back to the uncounted one, which is then deleted: no warning for it
+    component.selectedFrontTemplate = 't1';
+    component.onQuestionIndexChange({ value: 't1', source: { id: 'mat-select-0' } } as never);
+    expect(component.frontTemplateCountUnknown).toBeTrue();
+    component.templates = [TEMPLATES[1]] as unknown as typeof component.templates;
+    component.syncFrontTemplate();
+    expect(component.frontTemplateCountUnknown).toBeFalse();
   });
 
   it('no template picked yet for the later pages counts as none', async () => {
@@ -576,6 +632,10 @@ describe('NewExamCorrectionComponent', () => {
     component.csvs = [new File([''], 'notes.csv')];
     component.selectedRegularTemplate = 't2';
     selectFront();
+    expect(component.nQuestions).toBe(0);  // shown as 0, not as the render's -1
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement.querySelector('#nQuestions-input') as HTMLInputElement).value).toBe('0');
     await component.createTask();
     expect(notification.showError).toHaveBeenCalledWith(
       jasmine.stringContaining("Front n'a pas de zone de questions"), 'ERREUR');

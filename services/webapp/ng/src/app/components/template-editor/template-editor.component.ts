@@ -33,7 +33,8 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
   disabled: boolean = false;
   // an example template, or one of another user: shown, never edited
   locked: boolean = false;
-  nQuestions: number = -1;
+  // null while unknown: shown as a dash, not as 0 questions
+  nQuestions: number | null = null;
 
   constructor(
     public templateService : TemplateService,
@@ -75,6 +76,11 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
 
   private onTemplateRendered: SocketHandler;
 
+  /** The number of questions as shown: a dash while it is unknown. */
+  get questionsLabel(): string {
+    return this.nQuestions === null ? '—' : String(this.nQuestions);
+  }
+
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     if (this.templateService.getUrl()) {
@@ -112,7 +118,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
     this.socketService.join(this.templateService.getId());
     this.onTemplateRendered = async (data: any) => {
       data = JSON.parse(data);
-      this.templateService.setNQuestions(data["n_questions"] || 0);
+      this.templateService.setNQuestions(data["n_questions"]);
       const formdata: FormData = new FormData();
       this.userService.addTokens(formdata);
       formdata.append('template_id', this.templateService.getId());
@@ -291,6 +297,9 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
         this.http.post<any>(`${SERVER_URL}templates/modify`, formdata).pipe(first()).subscribe(
             (data) => {
               this.disabled = true;
+              // the zones changed: the count is unknown until the render
+              this.templateService.setNQuestions(null);
+              this.nQuestions = null;
               this.showTemplateNotificationInfo();
                 // this.router.navigate(['/templates']);
             }

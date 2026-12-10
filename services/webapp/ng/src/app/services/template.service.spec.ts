@@ -28,8 +28,20 @@ describe('TemplateService', () => {
     expect(service.getId()).toBeUndefined();
     expect(service.getName()).toBeUndefined();
     expect(service.getLocked()).toBeFalse();
-    expect(service.getNQuestions()).toBe(0);
+    expect(service.getNQuestions()).toBeNull();
     expect(localStorage.getItem('templateId')).toBeNull();
+  });
+
+  it('keeps an unknown count of questions as null, and a real 0 as 0', () => {
+    const service = new TemplateService();
+    expect(service.getNQuestions()).toBeNull();
+    service.setNQuestions(undefined);
+    expect(service.getNQuestions()).toBeNull();
+    service.setNQuestions(0);
+    expect(service.getNQuestions()).toBe(0);
+    // the render gives -1 to a template without a questions zone
+    service.setNQuestions(-1);
+    expect(service.getNQuestions()).toBe(0);
   });
 
   it('creates an object URL per rendered template and revokes the previous one', async () => {

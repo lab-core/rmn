@@ -78,6 +78,26 @@ describe('TemplateEditorComponent', () => {
     expect(socket.socket.handlers['template_rendered']).toBeDefined();
   });
 
+  it('always shows the number of questions, whatever the tool', () => {
+    create();
+    for (const tool of ['selection', 'delete', 'rectangle']) {
+      component.toolType = tool;
+      component.onToolChange(tool);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Nombre de questions: 3');
+    }
+  });
+
+  it('shows a dash while the number of questions is unknown, and 0 when there are none', () => {
+    create();
+    component.nQuestions = null;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Nombre de questions: —');
+    component.nQuestions = 0;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Nombre de questions: 0');
+  });
+
   it('a locked template is shown read-only, without the drawing tools', () => {
     create();
     templates.setLocked(true);
@@ -224,6 +244,11 @@ describe('TemplateEditorComponent', () => {
     req.flush({ response: 'OK' });
     expect(component.disabled).toBeTrue();
     expect(notification.showInfo).toHaveBeenCalledWith(jasmine.stringContaining('rendu'), 'Sauvegardé');
+    // the zones changed: the old count is not shown until the render
+    expect(component.nQuestions).toBeNull();
+    expect(templates.getNQuestions()).toBeNull();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Nombre de questions: —');
 
     rectangles.setquestionsRectCoords({ x1: 82, x2: 96, y1: 15, y2: 55 });
     component.confirm();
