@@ -1,0 +1,33 @@
+<h2 mat-dialog-title>
+  <mat-icon>swap_vert</mat-icon>
+  Pages dans le désordre
+</h2>
+<mat-dialog-content>
+  <p>
+    {{data.details.length}} PDF ont des pages qui ne sont pas à leur place. Chaque page porte son numéro :
+    RMN peut les remettre dans l'ordre et importer le zip, ou vous le donner pour le vérifier d'abord.
+  </p>
+  <div class="details">
+    @for (detail of data.details; track detail.label) {
+      <details>
+        <summary>{{detail.label}}</summary>
+        <ul>
+          @for (item of detail.items; track $index) {
+            <li>{{item}}</li>
+          }
+        </ul>
+      </details>
+    }
+  </div>
+  <button mat-button class="copy" (click)="copyProblems()">
+    <mat-icon>content_copy</mat-icon>
+    Copier la liste des problèmes
+  </button>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button class="cancel" (click)="close('cancel')">Annuler</button>
+  <button mat-stroked-button class="download" (click)="close('download')">Télécharger pour vérifier</button>
+  <button mat-flat-button color="primary" class="import" (click)="close('import')">
+    Remettre dans l'ordre et importer
+  </button>
+</mat-dialog-actions>

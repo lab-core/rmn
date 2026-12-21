@@ -202,9 +202,14 @@ describe('PdfManagementDialogComponent', () => {
 
   it('spells out the misplaced pages with the copy they belong to', () => {
     // three copies of two pages: the second copy's pages swapped, nothing else
+    expect(component.misplacedPages([0, 1, 3, 2, 4, 5], 2, [7, 8, 9])).toEqual([
+      'La page 3 est la page 4 (Copie 8, page 2/2).',
+      'La page 4 est la page 3 (Copie 8, page 1/2).',
+    ]);
+    // without a csv, the copies are counted in the file
     expect(component.misplacedPages([0, 1, 3, 2, 4, 5], 2)).toEqual([
-      'La page 3 est la page 4 (copie 2, page 2/2).',
-      'La page 4 est la page 3 (copie 2, page 1/2).',
+      'La page 3 est la page 4 (2e copie du fichier, page 2/2).',
+      'La page 4 est la page 3 (2e copie du fichier, page 1/2).',
     ]);
     expect(component.misplacedPages([0, 1, 2], 1)).toEqual([]);
   });
@@ -700,45 +705,56 @@ describe('PdfManagementDialogComponent export and import', () => {
     expect(matchReplace()).toEqual([]);
   });
 
-  it('replaces nothing when the user does not want shuffled pages put back in order', async () => {
-    const confirm = spyOn(component, 'confirmReorder').and.resolveTo(false);
+  it('stops and replaces nothing when the user cancels the reordering', async () => {
+    const ask = spyOn(component, 'askReorder').and.resolveTo('cancel');
     await component.uploadZipFile(await zipFile({ 'Q2.pdf': await exportedPdf('Q2.pdf', 2, [1, 0]) }));
 
-    expect(confirm).toHaveBeenCalledWith([{
+    expect(ask).toHaveBeenCalledWith([{
       label: 'Q2.pdf : 2 page(s) déplacée(s) sur 2',
-      items: ['La page 1 est la page 2 (copie 1, page 2/2).', 'La page 2 est la page 1 (copie 1, page 1/2).'],
+      items: ['La page 1 est la page 2 (1e copie du fichier, page 2/2).',
+        'La page 2 est la page 1 (1e copie du fichier, page 1/2).'],
     }]);
-    expect(notification.showError).toHaveBeenCalledWith(
-      jasmine.stringContaining('pdf document Q2.pdf has been changed. Nothing was replaced.'), 'Error');
+    expect(notification.showInfo).toHaveBeenCalledWith('Import annulé : rien n\'a été remplacé.', 'Information');
     expect(downloads).toEqual([]);
     expect(component.processing).toBeFalse();
     expect(matchReplace()).toEqual([]);
   });
 
-  // Jean had to put the pages of a grader back in order by hand: every page
-  // carries its number, so rmn can do it, and hands the zip back to be checked.
-  it('offers the shuffled pdfs of a zip back in order, without replacing anything', async () => {
-    // Q2.pdf holds six copies of two pages, Q2_1.pdf and Q2_2.pdf one each
-    data.allExamsList = Array.from({length: 8}, (_, i) => ({ document_index: i, question: 'Q2', filename: `Q2_${i}` }));
-    const csv = 'Fichier,Index,Note\n' + [0, 1, 2, 3, 4, 5].map((i) => `Q2.pdf,${i},\n`).join('')
-      + 'Q2_1.pdf,6,\nQ2_2.pdf,7,\n';
-    const confirm = spyOn(component, 'confirmReorder').and.resolveTo(true);
+  /** A zip of three pdfs of Q2 (copies of two pages, numbered from 10 in the
+   *  csv): Q2.pdf with its first and last page swapped, Q2_1.pdf with its two
+   *  pages swapped, Q2_2.pdf in order. */
+  async function shuffledZip(): Promise<{ file: File, csv: string }> {
+    data.allExamsList = Array.from({length: 8}, (_, i) =>
+      ({ document_index: 10 + i, question: 'Q2', filename: `Q2_${10 + i}` }));
+    const csv = 'Fichier,Index,Note\n' + [0, 1, 2, 3, 4, 5].map((i) => `Q2.pdf,${10 + i},\n`).join('')
+      + 'Q2_1.pdf,16,\nQ2_2.pdf,17,4\n';
     const order = [11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0];  // page 12 lands first
-    await component.uploadZipFile(await zipFile({
+    const file = await zipFile({
       'Q2/Q2.pdf': await exportedPdf('Q2.pdf', 12, order),
       'Q2/Q2_1.pdf': await exportedPdf('Q2_1.pdf', 2, [1, 0]),
       'Q2/Q2_2.pdf': await exportedPdf('Q2_2.pdf', 2),
       'Q2/notes.csv': csv,
-    }));
+    });
+    return { file, csv };
+  }
+
+  // Jean had to put the pages of a grader back in order by hand: every page
+  // carries its number, so rmn can do it, and hand the zip back to be checked.
+  it('hands back the whole zip with the shuffled pdfs in order, to check it', async () => {
+    const { file, csv } = await shuffledZip();
+    const ask = spyOn(component, 'askReorder').and.resolveTo('download');
+    await component.uploadZipFile(file);
     await waitUntil(() => downloads.length > 0);
 
-    expect(confirm.calls.mostRecent().args[0].map((d) => d.label)).toEqual([
+    const details = ask.calls.mostRecent().args[0];
+    expect(details.map((d) => d.label)).toEqual([
       'Q2/Q2.pdf : 2 page(s) déplacée(s) sur 12',
       'Q2/Q2_1.pdf : 2 page(s) déplacée(s) sur 2',
     ]);
-    expect(confirm.calls.mostRecent().args[0][0].items).toEqual([
-      'La page 1 est la page 12 (copie 6, page 2/2).',
-      'La page 12 est la page 1 (copie 1, page 1/2).',
+    // the copies are named by the number printed on them, from the csv
+    expect(details[0].items).toEqual([
+      'La page 1 est la page 12 (Copie 15, page 2/2).',
+      'La page 12 est la page 1 (Copie 10, page 1/2).',
     ]);
     expect(downloads).toEqual(['back_ordonne.zip']);
     expect(matchReplace()).toEqual([]);
@@ -759,17 +775,33 @@ describe('PdfManagementDialogComponent export and import', () => {
     await component.uploadZipFile(new File([savedBlobs.at(-1)], 'back_ordonne.zip'));
     const req = await waitForUpload();
     expect(Object.keys((await sentZip(req.request.body)).files).length).toBe(8);
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(ask).toHaveBeenCalledTimes(1);
+    req.flush({ response: 'OK' });
+  });
+
+  it('puts the shuffled pages back in order and imports the whole zip at once', async () => {
+    const { file } = await shuffledZip();
+    const ask = spyOn(component, 'askReorder').and.resolveTo('import');
+    await component.uploadZipFile(file);
+    const req = await waitForUpload();
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(downloads).toEqual([]);
+    const split = await sentZip(req.request.body);
+    expect(Object.keys(split.files).sort()).toEqual(Array.from({length: 8}, (_, i) => `Q2_${10 + i}.pdf`).sort());
+    // the csv of the zip still gives its grades
+    expect(JSON.parse((req.request.body as FormData).get('grades') as string)).toEqual({ 17: 4 });
+    expect(notification.showError).not.toHaveBeenCalled();
     req.flush({ response: 'OK' });
   });
 
   it('still refuses a pdf whose pages cannot be put back in order', async () => {
-    const confirm = spyOn(component, 'confirmReorder');
+    const ask = spyOn(component, 'askReorder');
     const doc = await PDFDocument.load(await exportedPdf('Q2.pdf', 2, [1, 0]));
     doc.addPage([612, 792]);  // a page without a marker: no order to restore
     await component.uploadZipFile(await zipFile({ 'Q2.pdf': await doc.save() }));
 
-    expect(confirm).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
     expect(notification.showError).toHaveBeenCalledWith(
       jasmine.stringContaining('pdf document Q2.pdf has been changed: page 1 is not at the right place'), 'Error');
     expect(matchReplace()).toEqual([]);

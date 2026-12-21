@@ -17,7 +17,7 @@ import { annotationsByPage, annotationsByPageWithPdfjs, readingDifference } from
 import JSZip from 'jszip';
 
 import { DocumentStatus } from '../../generated/rmn-contracts';
-import { ConfirmData, ConfirmDetail, ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
+import { ReorderChoice, ReorderDetail, ReorderDialogComponent } from '../reorder-dialog/reorder-dialog.component';
 
 /** The text addAnnotation stamps on every page of an export, number aside. */
 const MARKER_CONTENTS = /^Page(\d+) - NE PAS TOUCHER!$/;
@@ -578,46 +578,43 @@ export class PdfManagementDialogComponent {
   ///
   /// @param order Index of the page that belongs at each place, from markerOrder.
   /// @param pagesPerCopy Number of pages of each copy in the document.
+  /// @param copyNumbers The number ("Copie N") of each copy of the document,
+  ///   in order, from the csv; without it, copies are counted in the file.
   /// @return One line per misplaced page, in the order they are in the file.
-  misplacedPages(order: number[], pagesPerCopy: number): string[] {
+  misplacedPages(order: number[], pagesPerCopy: number, copyNumbers?: number[]): string[] {
     const places = new Array<number>(order.length);
     order.forEach((page, place) => { places[page] = place; });
     const lines: string[] = [];
     places.forEach((place, page) => {
       if (place !== page) {
-        const copy = Math.floor(place / pagesPerCopy) + 1;
-        lines.push(`La page ${page + 1} est la page ${place + 1} (copie ${copy}, `
+        const k = Math.floor(place / pagesPerCopy);
+        const copy = copyNumbers?.[k] !== undefined ? `Copie ${copyNumbers[k]}` : `${k + 1}e copie du fichier`;
+        lines.push(`La page ${page + 1} est la page ${place + 1} (${copy}, `
           + `page ${place % pagesPerCopy + 1}/${pagesPerCopy}).`);
       }
     });
     return lines;
   }
 
-  /// @brief Asks whether to put the pages of some documents back in order.
+  /// @brief Asks what to do with the documents whose pages were shuffled.
   ///
   /// @param details Each shuffled document, with its misplaced pages to unfold.
-  /// @return True when the user wants the reordered zip.
-  async confirmReorder(details: ConfirmDetail[]): Promise<boolean> {
-    const data: ConfirmData = {
-      title: 'Pages dans le désordre',
-      message: `${details.length} PDF ont des pages qui ne sont pas dans l'ordre. RMN peut les remettre dans `
-        + `l'ordre d'après leur numéro et vous proposer le zip pour vérification. Rien ne sera remplacé.`,
-      confirm: 'Remettre dans l\'ordre',
-      details,
-    };
-    const dialogRef = this.dialog.open(ConfirmDialogComponent, { width: '80%', maxWidth: '560px', data });
-    return firstValueFrom(dialogRef.afterClosed()).then((result) => !!result);
+  /// @return The user's choice; closing the dialog any other way cancels.
+  async askReorder(details: ReorderDetail[]): Promise<ReorderChoice> {
+    const dialogRef = this.dialog.open<ReorderDialogComponent, unknown, ReorderChoice>(
+      ReorderDialogComponent, { width: '90%', maxWidth: '640px', data: { details } });
+    return (await firstValueFrom(dialogRef.afterClosed())) ?? 'cancel';
   }
 
-  /// @brief Offers the zip sent back with the shuffled documents reordered.
+  /// @brief The zip sent back, with the shuffled documents reordered.
   ///
-  /// Nothing is replaced: the user checks the zip and sends it back as usual,
-  /// where it goes through every check again.
+  /// Every other file is kept as it is, so that the zip goes through every
+  /// check of the import again, as a whole.
   ///
   /// @param zipContent The zip as the user sent it.
-  /// @param zipName Name of that zip.
   /// @param reordered Reordered bytes of each shuffled document, by its path.
-  async saveReorderedZip(zipContent: JSZip, zipName: string, reordered: Map<string, Uint8Array>): Promise<void> {
+  /// @return The new zip.
+  async reorderedZip(zipContent: JSZip, reordered: Map<string, Uint8Array>): Promise<Blob> {
     const zip = new JSZip();
     for (const [name, entry] of Object.entries(zipContent.files)) {
       if (entry.dir || name.startsWith('__MACOSX')) {
@@ -625,11 +622,7 @@ export class PdfManagementDialogComponent {
       }
       zip.file(name, reordered.get(name) ?? await entry.async('uint8array'));
     }
-    const stem = zipName.replace(/\.zip$/i, '');
-    saveAs(await zip.generateAsync({type: 'blob'}), `${stem}_ordonne.zip`);
-    this.notificationService.showInfo(
-      `Les pages ont été remises dans l'ordre dans ${stem}_ordonne.zip. Vérifiez-le, puis téléversez-le.`,
-      'Information');
+    return zip.generateAsync({type: 'blob'});
   }
 
   /// @brief Checks that a page still carries its own marker and removes it.
@@ -796,7 +789,7 @@ export class PdfManagementDialogComponent {
     // the documents whose pages were shuffled, reordered by their markers,
     // and what was moved in each, to show before reordering them
     const reordered = new Map<string, Uint8Array>();
-    const reorderDetails: ConfirmDetail[] = [];
+    const reorderDetails: ReorderDetail[] = [];
 
     this.percentageDone = 0;
     this.processing = true;
@@ -919,7 +912,7 @@ export class PdfManagementDialogComponent {
           const order = this.markerOrder(pdfDoc, markerBase);
           if (order !== null && order.some((page, place) => page !== place)) {
             reordered.set(pdfFile, await this.reorderedPdf(pdfDoc, order));
-            const moved = this.misplacedPages(order, pagesPerQuestion);
+            const moved = this.misplacedPages(order, pagesPerQuestion, csvOrder[pdfName]);
             reorderDetails.push({
               label: `${pdfFile} : ${moved.length} page(s) déplacée(s) sur ${order.length}`,
               items: moved,
@@ -982,15 +975,23 @@ export class PdfManagementDialogComponent {
       }
 
       if (reordered.size > 0) {
-        if (await this.confirmReorder(reorderDetails)) {
-          await this.saveReorderedZip(zipContent, file.name, reordered);
-        } else {
-          this.notificationService.showError(
-            `The page order of the pdf document ${[...reordered.keys()].join(', ')} has been changed. `
-            + `Nothing was replaced.`, 'Error');
-        }
         this.processing = false;
-        return;
+        const choice = await this.askReorder(reorderDetails);
+        if (choice === 'cancel') {
+          this.notificationService.showInfo('Import annulé : rien n\'a été remplacé.', 'Information');
+          return;
+        }
+        const fixed = await this.reorderedZip(zipContent, reordered);
+        if (choice === 'download') {
+          const stem = file.name.replace(/\.zip$/i, '');
+          saveAs(fixed, `${stem}_ordonne.zip`);
+          this.notificationService.showInfo(
+            `Les pages ont été remises dans l'ordre dans ${stem}_ordonne.zip. Vérifiez-le, puis téléversez-le.`,
+            'Information');
+          return;
+        }
+        // the reordered zip goes through the whole import again, checks included
+        return this.uploadZipFile(new File([fixed], file.name, {type: 'application/zip'}));
       }
 
       // processing each question index and replace the original documents

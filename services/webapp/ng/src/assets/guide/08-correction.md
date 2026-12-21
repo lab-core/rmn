@@ -82,7 +82,13 @@ Chaque copie porte son numéro (« Copie N ») sur sa première page, et chaque 
 
 Annotez les PDF et écrivez la note à la main sur la première page de chaque copie, ou remplissez la colonne Note du `notes.csv`. N'ajoutez, ne retirez et ne réordonnez aucune page : rmn redécoupe les PDF en copies selon leur position.
 
-Si des pages ont tout de même été déplacées, rmn le détecte au téléversement et propose de les remettre dans l'ordre d'après leur numéro. Il ne remplace alors rien : il vous donne un zip `…_ordonne.zip` à vérifier, que vous téléversez ensuite. Des pages ajoutées ou retirées, elles, ne peuvent pas être remises en ordre.
+Si des pages ont tout de même été déplacées, rmn le détecte au téléversement et liste les PDF concernés, avec sous chacun les pages déplacées et la copie à laquelle elles appartiennent (**Copier la liste des problèmes** la copie, pour l'envoyer au correcteur par exemple). Vous pouvez alors :
+
+- **Remettre dans l'ordre et importer** : rmn remet les pages à leur place d'après leur numéro, puis importe le zip ;
+- **Télécharger pour vérifier** : rmn ne remplace rien et vous donne le zip complet `…_ordonne.zip`, avec les PDF remis dans l'ordre, à vérifier puis téléverser ;
+- **Annuler** : rien n'est remplacé.
+
+Des pages ajoutées ou retirées, elles, ne peuvent pas être remises en ordre.
 
 ### Téléverser
 
