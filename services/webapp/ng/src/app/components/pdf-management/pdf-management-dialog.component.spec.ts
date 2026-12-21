@@ -4,10 +4,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { HttpEventType } from '@angular/common/http';
 import JSZip from 'jszip';
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFPage, PDFRef, PDFString } from 'pdf-lib';
 
 import { PdfManagementDialogComponent } from './pdf-management-dialog.component';
-import { DocumentsService } from 'src/app/services/documents.service';
+import { DocumentsService, PDFSource } from 'src/app/services/documents.service';
 import { NotificationService } from 'src/app/services/notification.service';
 import { UserService } from 'src/app/services/user.service';
 import { MATERIAL_MODULES, dialogRefSpy, notificationSpy, userServiceStub, waitUntil } from '../../testing/helpers';
@@ -26,6 +26,18 @@ function marker(doc: PDFDocument, pageIndex: number): PDFDict {
   const page = doc.getPages()[pageIndex];
   const annots = page.node.lookup(PDFName.of('Annots')) as PDFArray;
   return page.doc.context.lookup(annots.get(0)) as PDFDict;
+}
+
+/** The text of the FreeText annotations of a page. */
+function stampTexts(page: PDFPage): string[] {
+  const annots = page.node.lookup(PDFName.of('Annots'));
+  if (!(annots instanceof PDFArray)) {
+    return [];
+  }
+  return annots.asArray()
+    .map((ref) => page.doc.context.lookup(ref) as PDFDict)
+    .filter((annot) => annot.get(PDFName.of('Subtype')) === PDFName.of('FreeText'))
+    .map((annot) => (annot.get(PDFName.of('Contents')) as PDFString).decodeText());
 }
 
 /** Signs the marker of a page the way another pdf tool would. */
@@ -136,6 +148,71 @@ describe('PdfManagementDialogComponent', () => {
     expect(component.checkAnnotationAndRemove(doc, 1, base)).toBeTrue();
     const annots = doc.getPages()[0].node.lookup(PDFName.of('Annots')) as PDFArray;
     expect(annots.size()).toBe(0);  // the marker is stripped once checked
+  });
+
+  it('tells the page stamp from the marker and from the grader\'s notes', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    component.addAnnotation(doc, 0);
+    await component.addPageStamp(doc, 0);
+    const annots = doc.getPages()[0].node.lookup(PDFName.of('Annots')) as PDFArray;
+    const stamp = doc.context.lookup(annots.get(1)) as PDFDict;
+
+    expect(component.isPageStamp(stamp)).toBeTrue();
+    expect(component.isMarker(stamp)).toBeFalse();
+    expect(component.isPageStamp(marker(doc, 0))).toBeFalse();
+    // an editor that dropped the NM: the text still tells it
+    stamp.delete(PDFName.of('NM'));
+    expect(component.isPageStamp(stamp)).toBeTrue();
+    stamp.set(PDFName.of('Contents'), PDFString.of('Page 1 : 4/5'));
+    expect(component.isPageStamp(stamp)).toBeFalse();
+  });
+
+  it('sorts shuffled pages back by their marker, and only when it is safe', async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < 3; i++) {
+      doc.addPage();
+      component.addAnnotation(doc, i);
+      await component.addPageStamp(doc, i);
+    }
+    expect(component.markerOrder(doc, 1)).toEqual([0, 1, 2]);
+
+    const shuffled = await PDFDocument.create();
+    (await shuffled.copyPages(doc, [2, 0, 1])).forEach((p) => shuffled.addPage(p));
+    shuffled.setSubject('Q1.pdf');
+    const order = component.markerOrder(shuffled, 1);
+    expect(order).toEqual([1, 2, 0]);
+    const back = await PDFDocument.load(await component.reorderedPdf(shuffled, order));
+    expect(markerNumbers(back)).toEqual(['Page1', 'Page2', 'Page3']);
+    expect(back.getSubject()).toBe('Q1.pdf');
+    [0, 1, 2].forEach((p) => expect(component.checkAnnotationAndRemove(back, p, 1)).toBeTrue());
+
+    // a page twice, a page without its marker, a page from elsewhere
+    const twice = await PDFDocument.create();
+    (await twice.copyPages(doc, [0, 0, 2])).forEach((p) => twice.addPage(p));
+    expect(component.markerOrder(twice, 1)).toBeNull();
+    const blank = await PDFDocument.create();
+    (await blank.copyPages(doc, [1, 0])).forEach((p) => blank.addPage(p));
+    blank.addPage();
+    expect(component.markerOrder(blank, 1)).toBeNull();
+    const shorter = await PDFDocument.create();
+    (await shorter.copyPages(doc, [2, 0])).forEach((p) => shorter.addPage(p));
+    expect(component.markerOrder(shorter, 1)).toBeNull();
+  });
+
+  it('sorts back the pages of a document numbered from 0', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.addPage();
+    component.addAnnotation(doc, 0);
+    component.addAnnotation(doc, 1);
+    renumberMarkersFromZero(doc);
+    const shuffled = await PDFDocument.create();
+    (await shuffled.copyPages(doc, [1, 0])).forEach((p) => shuffled.addPage(p));
+
+    const base = component.markerBase(shuffled);
+    expect(base).toBe(0);
+    expect(component.markerOrder(shuffled, base)).toEqual([1, 0]);
   });
 
   // Documents exported before the markers were numbered from 1 are still out
@@ -614,26 +691,97 @@ describe('PdfManagementDialogComponent export and import', () => {
     expect(matchReplace()).toEqual([]);
   });
 
-  it('refuses a pdf whose pages were reordered', async () => {
+  it('replaces nothing when the user does not want shuffled pages put back in order', async () => {
+    const confirm = spyOn(component, 'confirmReorder').and.resolveTo(false);
     await component.uploadZipFile(await zipFile({ 'Q2.pdf': await exportedPdf('Q2.pdf', 2, [1, 0]) }));
 
+    expect(confirm).toHaveBeenCalledWith(['Q2.pdf']);
     expect(notification.showError).toHaveBeenCalledWith(
-      jasmine.stringContaining('pdf document Q2.pdf has been changed: page 1 is not at the right place'), 'Error');
+      jasmine.stringContaining('pdf document Q2.pdf has been changed. Nothing was replaced.'), 'Error');
+    expect(downloads).toEqual([]);
     expect(component.processing).toBeFalse();
     expect(matchReplace()).toEqual([]);
   });
 
-  // "Page12" starts with "Page1": comparing the prefix accepted a page that had
-  // moved, as soon as the merged document was ten pages long or more.
-  it('refuses a reordered pdf whose marker only shares a prefix with the page', async () => {
+  // Jean had to put the pages of a grader back in order by hand: every page
+  // carries its number, so rmn can do it, and hands the zip back to be checked.
+  it('offers the shuffled pdfs of a zip back in order, without replacing anything', async () => {
+    // Q2.pdf holds six copies of two pages, Q2_1.pdf and Q2_2.pdf one each
+    data.allExamsList = Array.from({length: 8}, (_, i) => ({ document_index: i, question: 'Q2', filename: `Q2_${i}` }));
+    const csv = 'Fichier,Index,Note\n' + [0, 1, 2, 3, 4, 5].map((i) => `Q2.pdf,${i},\n`).join('')
+      + 'Q2_1.pdf,6,\nQ2_2.pdf,7,\n';
+    const confirm = spyOn(component, 'confirmReorder').and.resolveTo(true);
     const order = [11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0];  // page 12 lands first
-    await component.uploadZipFile(await zipFile({ 'Q2.pdf': await exportedPdf('Q2.pdf', 12, order) }));
+    await component.uploadZipFile(await zipFile({
+      'Q2/Q2.pdf': await exportedPdf('Q2.pdf', 12, order),
+      'Q2/Q2_1.pdf': await exportedPdf('Q2_1.pdf', 2, [1, 0]),
+      'Q2/Q2_2.pdf': await exportedPdf('Q2_2.pdf', 2),
+      'Q2/notes.csv': csv,
+    }));
+    await waitUntil(() => downloads.length > 0);
 
-    // the prefix comparison only noticed it eleven pages later, on page 12
+    expect(confirm).toHaveBeenCalledWith(['Q2/Q2.pdf', 'Q2/Q2_1.pdf']);
+    expect(downloads).toEqual(['back_ordonne.zip']);
+    expect(matchReplace()).toEqual([]);
+    expect(component.processing).toBeFalse();
+    expect(notification.showInfo).toHaveBeenCalledWith(jasmine.stringContaining('back_ordonne.zip'), 'Information');
+
+    const zip = await JSZip.loadAsync(savedBlobs.at(-1));
+    expect(Object.keys(zip.files).filter((f) => !zip.files[f].dir).sort())
+      .toEqual(['Q2/Q2.pdf', 'Q2/Q2_1.pdf', 'Q2/Q2_2.pdf', 'Q2/notes.csv']);
+    expect(await zip.file('Q2/notes.csv').async('string')).toBe(csv);
+    const first = await PDFDocument.load(await zip.file('Q2/Q2.pdf').async('arraybuffer'));
+    expect(markerNumbers(first)).toEqual(Array.from({length: 12}, (_, k) => `Page${k + 1}`));
+    expect(first.getSubject()).toBe('Q2.pdf');
+    const second = await PDFDocument.load(await zip.file('Q2/Q2_1.pdf').async('arraybuffer'));
+    expect(markerNumbers(second)).toEqual(['Page1', 'Page2']);
+
+    // and the zip handed back goes through as is
+    await component.uploadZipFile(new File([savedBlobs.at(-1)], 'back_ordonne.zip'));
+    const req = await waitForUpload();
+    expect(Object.keys((await sentZip(req.request.body)).files).length).toBe(8);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    req.flush({ response: 'OK' });
+  });
+
+  it('still refuses a pdf whose pages cannot be put back in order', async () => {
+    const confirm = spyOn(component, 'confirmReorder');
+    const doc = await PDFDocument.load(await exportedPdf('Q2.pdf', 2, [1, 0]));
+    doc.addPage([612, 792]);  // a page without a marker: no order to restore
+    await component.uploadZipFile(await zipFile({ 'Q2.pdf': await doc.save() }));
+
+    expect(confirm).not.toHaveBeenCalled();
     expect(notification.showError).toHaveBeenCalledWith(
       jasmine.stringContaining('pdf document Q2.pdf has been changed: page 1 is not at the right place'), 'Error');
-    expect(component.processing).toBeFalse();
     expect(matchReplace()).toEqual([]);
+  });
+
+  it('shows the number of every page and removes it from the copies sent back', async () => {
+    const page = URL.createObjectURL(new Blob([await pdfBytes(2)], { type: 'application/pdf' }));
+    docService.getPdfSource.and.resolveTo({ url: page } as PDFSource);
+    const copies = [0, 1].map((i) => ({ document_index: i, question: 'Q2', filename: `Q2_${i}`, status: 'TO VALIDATE' }));
+    data.examsList = copies;
+    data.allExamsList = copies;
+    const exported = await exportZip();
+    const merged = await PDFDocument.load(await exported.file('Q2/Q2.pdf').async('arraybuffer'));
+    expect(merged.getPages().map((p) => stampTexts(p))).toEqual([['Page 1'], ['Page 2'], ['Page 3'], ['Page 4']]);
+
+    // a note of the grader in a FreeText annotation, which must stay
+    const graded = await PDFDocument.load(await exported.file('Q2/Q2.pdf').async('arraybuffer'));
+    const note = graded.context.register(graded.context.obj({
+      Type: 'Annot', Subtype: 'FreeText', Rect: [10, 10, 60, 30], Contents: PDFString.of('8/10'),
+    }));
+    (graded.getPages()[0].node.lookup(PDFName.of('Annots')) as PDFArray).push(note);
+    exported.file('Q2/Q2.pdf', await graded.save());
+    component.readGrades = false;
+    component.onFileSelected({ target: { files: [new File([await exported.generateAsync({ type: 'blob' })], 'b.zip')] } });
+    const req = await waitForUpload();
+
+    const split = await sentZip(req.request.body);
+    const first = await PDFDocument.load(await split.file('Q2_0.pdf').async('arraybuffer'));
+    expect(stampTexts(first.getPages()[0])).toEqual(['8/10']);
+    expect(stampTexts(first.getPages()[1])).toEqual([]);
+    req.flush({ response: 'OK' });
   });
 
   it('warns once for a document whose markers are signed by someone else', async () => {

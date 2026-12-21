@@ -1,12 +1,15 @@
 import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { HttpClient, HttpEvent, HttpEventType } from '@angular/common/http';
-import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
 import { NotificationService } from 'src/app/services/notification.service';
 import { UserService } from 'src/app/services/user.service';
 import { DocumentsService, PDFSource } from 'src/app/services/documents.service';
 import { SERVER_URL } from 'src/app/utils';
 import { OfflineCopy } from 'src/app/services/offline-db';
-import { PDFDocument, PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, rgb, StandardFonts } from 'pdf-lib';
+import {
+  PDFDocument, PDFArray, PDFDict, PDFFont, PDFHexString, PDFName, PDFNumber, PDFString, rgb, StandardFonts,
+} from 'pdf-lib';
 import { saveAs } from 'file-saver';
 import { csvLines, detectSeparator, splitCsvLine } from 'src/app/csv';
 import { dropUnreachableObjectStreams } from 'src/app/stale-object-streams';
@@ -14,12 +17,26 @@ import { annotationsByPage, annotationsByPageWithPdfjs, readingDifference } from
 import JSZip from 'jszip';
 
 import { DocumentStatus } from '../../generated/rmn-contracts';
+import { ConfirmData, ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 
 /** The text addAnnotation stamps on every page of an export, number aside. */
 const MARKER_CONTENTS = /^Page(\d+) - NE PAS TOUCHER!$/;
 
 /** Author addAnnotation signs the markers with. */
 const MARKER_AUTHOR = 'RMN';
+
+/** The `NM` addPageStamp gives the visible page number, number aside. */
+const PAGE_STAMP_NAME = 'RMN-page-';
+
+/** The text of the visible page number, when an editor dropped its `NM`. */
+const PAGE_STAMP_CONTENTS = /^Page \d+$/;
+
+/** Size of the visible page number, in points. */
+const PAGE_STAMP_FONT_SIZE = 9;
+
+/** Annotation flags of the visible page number: Print, ReadOnly and Locked, so
+ *  that it is printed and a grader cannot move or delete it by mistake. */
+const PAGE_STAMP_FLAGS = 4 | 64 | 128;
 
 /** Pages named in the warning about markers signed by someone else. */
 const RENAMED_MARKERS_LISTED = 5;
@@ -82,6 +99,7 @@ export class PdfManagementDialogComponent {
               private userService: UserService,
               private docService: DocumentsService,
               private notificationService: NotificationService,
+              private dialog: MatDialog,
               @Inject(MAT_DIALOG_DATA) public data: DialogData) {
   }
 
@@ -238,10 +256,11 @@ export class PdfManagementDialogComponent {
         await this.addCopyIndex(pdfDoc, exam.document_index);
 
         const copiedPages = await cDoc.copyPages(pdfDoc, pdfDoc.getPageIndices());
-        copiedPages.forEach((page) => {
+        for (const page of copiedPages) {
           cDoc.addPage(page);
           this.addAnnotation(cDoc, cDoc.getPageCount() - 1);
-        });
+          await this.addPageStamp(cDoc, cDoc.getPageCount() - 1);
+        }
       }
       i++;
       this.percentageDone = Math.round(100 * i / this.data.examsList.length);
@@ -362,6 +381,82 @@ export class PdfManagementDialogComponent {
     }
   }
 
+  /// @brief Helvetica of a document, embedded once for all its page stamps.
+  private stampFonts = new WeakMap<PDFDocument, Promise<PDFFont>>();
+
+  /// @brief Shows the number of a page on the page itself.
+  ///
+  /// The marker added by addAnnotation carries the same number but stays
+  /// hidden until it is clicked. This one is a FreeText annotation in the
+  /// bottom-right corner, away from the "Copie N" of addCopyIndex. It is an
+  /// annotation rather than text drawn in the page so that the import can
+  /// simply remove it, without painting over whatever lies underneath.
+  ///
+  /// @param pdfDoc Document being exported.
+  /// @param pageNumber Index of the page, numbered from 0.
+  async addPageStamp(pdfDoc: PDFDocument, pageNumber: number): Promise<void> {
+    if (!this.stampFonts.has(pdfDoc)) {
+      this.stampFonts.set(pdfDoc, pdfDoc.embedFont(StandardFonts.Helvetica));
+    }
+    const font = await this.stampFonts.get(pdfDoc);
+    const markerNumber = pageNumber + 1;  // the same number as the marker
+    const text = `Page ${markerNumber}`;
+    const margin = 2;
+    const width = font.widthOfTextAtSize(text, PAGE_STAMP_FONT_SIZE) + 2 * margin;
+    const height = PAGE_STAMP_FONT_SIZE + 2 * margin;
+
+    // pdf-lib draws no appearance for a FreeText annotation, and some viewers
+    // show nothing without one
+    const appearance = pdfDoc.context.stream(
+      `BT /Helv ${PAGE_STAMP_FONT_SIZE} Tf 0.4 g ${margin} ${margin + 1} Td ${font.encodeText(text)} Tj ET`,
+      {
+        Type: 'XObject',
+        Subtype: 'Form',
+        BBox: [0, 0, width, height],
+        Resources: { Font: { Helv: font.ref } },
+      });
+
+    const page = pdfDoc.getPages()[pageNumber];
+    const box = page.getCropBox();
+    const x = box.x + box.width - width - 5;
+    const y = box.y + 5;
+    const stamp = pdfDoc.context.obj({
+      Type: 'Annot',
+      Subtype: 'FreeText',
+      Rect: [x, y, x + width, y + height],
+      Contents: PDFString.of(text),
+      NM: PDFString.of(`${PAGE_STAMP_NAME}${markerNumber}`),
+      T: PDFString.of(MARKER_AUTHOR),
+      DA: PDFString.of(`/Helv ${PAGE_STAMP_FONT_SIZE} Tf 0.4 g`),
+      Q: 2,  // right-aligned
+      F: PAGE_STAMP_FLAGS,
+      Border: [0, 0, 0],
+      AP: { N: pdfDoc.context.register(appearance) },
+    });
+    const stampRef = pdfDoc.context.register(stamp);
+    const existingAnnots = page.node.lookup(PDFName.of('Annots'));
+    if (existingAnnots instanceof PDFArray) {
+      existingAnnots.push(stampRef);
+    } else {
+      page.node.set(PDFName.of('Annots'), pdfDoc.context.obj([stampRef]));
+    }
+  }
+
+  /// @brief Whether an annotation is the visible page number of addPageStamp.
+  ///
+  /// The `NM` says so. An editor that writes the file again may drop it, so a
+  /// FreeText annotation that reads exactly `Page <n>` counts as well.
+  ///
+  /// @param annot Annotation dictionary to read.
+  /// @return True for a page stamp, which the import removes.
+  isPageStamp(annot: PDFDict | undefined): boolean {
+    if (annot?.get(PDFName.of('Subtype')) !== PDFName.of('FreeText')) {
+      return false;
+    }
+    return decodedText(annot.get(PDFName.of('NM')))?.startsWith(PAGE_STAMP_NAME)
+      || PAGE_STAMP_CONTENTS.test(decodedText(annot.get(PDFName.of('Contents'))) ?? '');
+  }
+
   /// @brief Author an annotation is signed with.
   ///
   /// @param annot Annotation dictionary to read.
@@ -381,6 +476,9 @@ export class PdfManagementDialogComponent {
   /// @param annot Annotation dictionary to read.
   /// @return True for a marker, whoever signed it.
   isMarker(annot: PDFDict | undefined): boolean {
+    if (this.isPageStamp(annot)) {
+      return false;  // signed by RMN too, but it carries no order to check
+    }
     return this.markerAuthor(annot) === MARKER_AUTHOR
       || MARKER_CONTENTS.test(decodedText(annot?.get(PDFName.of('Contents'))) ?? '');
   }
@@ -420,6 +518,97 @@ export class PdfManagementDialogComponent {
     return 1;
   }
 
+  /// @brief Order to put the pages of an exported document back in.
+  ///
+  /// Every page carries the number of its place in the marker addAnnotation
+  /// stamped on it, so pages a grader shuffled can be sorted back by it. They
+  /// are only when that is safe: each page carries exactly one readable
+  /// marker, and the numbers are those of the export, each exactly once.
+  ///
+  /// @param pdfDoc Document sent back by the user, markers still on.
+  /// @param base Numbering base of the markers, from markerBase.
+  /// @return The index of the page that belongs at each place (the identity
+  ///   when nothing moved), or null when the pages cannot be put in order.
+  markerOrder(pdfDoc: PDFDocument, base: number): number[] | null {
+    const pages = pdfDoc.getPages();
+    const order: (number | undefined)[] = new Array(pages.length).fill(undefined);
+    for (let p = 0; p < pages.length; p++) {
+      const annots = pages[p].node.lookup(PDFName.of('Annots'));
+      const numbers: number[] = [];
+      if (annots instanceof PDFArray) {
+        for (let i = 0; i < annots.size(); i++) {
+          const annot = pdfDoc.context.lookup(annots.get(i));
+          if (annot instanceof PDFDict && this.isMarker(annot)) {
+            numbers.push(this.markerPageNumber(annot));
+          }
+        }
+      }
+      if (numbers.length !== 1 || numbers[0] === undefined) {
+        return null;
+      }
+      const place = numbers[0] - base;
+      if (place < 0 || place >= pages.length || order[place] !== undefined) {
+        return null;
+      }
+      order[place] = p;
+    }
+    return order as number[];
+  }
+
+  /// @brief A copy of a document with its pages in another order.
+  ///
+  /// The pages keep their annotations: the markers, so that the copy passes
+  /// the checks of the import, and whatever the grader wrote. So does the
+  /// subject, which the import compares with the name of the file.
+  ///
+  /// @param pdfDoc Document to reorder.
+  /// @param order Index of the page to put at each place, from markerOrder.
+  /// @return The bytes of the reordered document.
+  async reorderedPdf(pdfDoc: PDFDocument, order: number[]): Promise<Uint8Array> {
+    const reordered = await PDFDocument.create();
+    (await reordered.copyPages(pdfDoc, order)).forEach((page) => reordered.addPage(page));
+    reordered.setSubject(pdfDoc.getSubject() ?? '');
+    return reordered.save();
+  }
+
+  /// @brief Asks whether to put the pages of some documents back in order.
+  ///
+  /// @param pdfFiles Names of the documents whose pages were shuffled.
+  /// @return True when the user wants the reordered zip.
+  async confirmReorder(pdfFiles: string[]): Promise<boolean> {
+    const data: ConfirmData = {
+      title: 'Pages dans le désordre',
+      message: `Les pages de ${pdfFiles.join(', ')} ne sont pas dans l'ordre. RMN peut les remettre dans `
+        + `l'ordre d'après leur numéro et vous proposer le zip pour vérification. Rien ne sera remplacé.`,
+      confirm: 'Remettre dans l\'ordre',
+    };
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, { width: '80%', maxWidth: '480px', data });
+    return firstValueFrom(dialogRef.afterClosed()).then((result) => !!result);
+  }
+
+  /// @brief Offers the zip sent back with the shuffled documents reordered.
+  ///
+  /// Nothing is replaced: the user checks the zip and sends it back as usual,
+  /// where it goes through every check again.
+  ///
+  /// @param zipContent The zip as the user sent it.
+  /// @param zipName Name of that zip.
+  /// @param reordered Reordered bytes of each shuffled document, by its path.
+  async saveReorderedZip(zipContent: JSZip, zipName: string, reordered: Map<string, Uint8Array>): Promise<void> {
+    const zip = new JSZip();
+    for (const [name, entry] of Object.entries(zipContent.files)) {
+      if (entry.dir || name.startsWith('__MACOSX')) {
+        continue;
+      }
+      zip.file(name, reordered.get(name) ?? await entry.async('uint8array'));
+    }
+    const stem = zipName.replace(/\.zip$/i, '');
+    saveAs(await zip.generateAsync({type: 'blob'}), `${stem}_ordonne.zip`);
+    this.notificationService.showInfo(
+      `Les pages ont été remises dans l'ordre dans ${stem}_ordonne.zip. Vérifiez-le, puis téléversez-le.`,
+      'Information');
+  }
+
   /// @brief Checks that a page still carries its own marker and removes it.
   ///
   /// @param pdfDoc Document sent back by the user.
@@ -436,6 +625,9 @@ export class PdfManagementDialogComponent {
     for (let i = 0; i < annots.size(); i++) {
       const annotRef = annots.get(i);
       const annot = page.doc.context.lookup(annotRef) as PDFDict;
+      if (this.isPageStamp(annot)) {
+        continue;  // the visible page number goes with the marker
+      }
       if (this.isMarker(annot)) {
         if (this.markerAuthor(annot) !== MARKER_AUTHOR) {
           renamed.push(pageNumber + 1);
@@ -578,6 +770,8 @@ export class PdfManagementDialogComponent {
     const mergedPDFDocs = {};
     const errorMessages = {};
     const errorCopies = {};
+    // the documents whose pages were shuffled, reordered by their markers
+    const reordered = new Map<string, Uint8Array>();
 
     this.percentageDone = 0;
     this.processing = true;
@@ -695,6 +889,14 @@ export class PdfManagementDialogComponent {
             return;
           }
           const markerBase = this.markerBase(pdfDoc);
+          // pages a grader shuffled can be put back in order: every misplaced
+          // document is collected first, to offer them all in one zip
+          const order = this.markerOrder(pdfDoc, markerBase);
+          if (order !== null && order.some((page, place) => page !== place)) {
+            reordered.set(pdfFile, await this.reorderedPdf(pdfDoc, order));
+            i++;
+            continue;
+          }
           const renamedMarkers: number[] = [];
           for (let j = 0; j < pdfDoc.getPageCount(); j++) {
             try {
@@ -747,6 +949,18 @@ export class PdfManagementDialogComponent {
         }
         i++;
         this.percentageDone = 50 + Math.round(50 * i / keys.length);
+      }
+
+      if (reordered.size > 0) {
+        if (await this.confirmReorder([...reordered.keys()])) {
+          await this.saveReorderedZip(zipContent, file.name, reordered);
+        } else {
+          this.notificationService.showError(
+            `The page order of the pdf document ${[...reordered.keys()].join(', ')} has been changed. `
+            + `Nothing was replaced.`, 'Error');
+        }
+        this.processing = false;
+        return;
       }
 
       // processing each question index and replace the original documents
