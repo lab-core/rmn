@@ -45,6 +45,7 @@ import { MatriculeVerificationComponent } from './components/matricule-verificat
 import { NewExamCorrectionComponent } from './components/new-exam-correction/new-exam-correction.component';
 import { NewTemplateDialogComponent } from './components/new-template-dialog/new-template-dialog.component';
 import { PdfManagementDialogComponent } from './components/pdf-management/pdf-management-dialog.component';
+import { ReorderDialogComponent } from './components/reorder-dialog/reorder-dialog.component';
 import { PDFViewerComponent } from './components/pdf-viewer/pdf-viewer.component';
 import { PresentationPageComponent } from './components/presentation-page/presentation-page.component';
 import { TaskFilesDialogComponent } from './components/task-files-dialog/task-files-dialog.component';
@@ -84,6 +85,7 @@ import { AuthInterceptor } from './services/auth.interceptor';
         PDFViewerComponent,
         TaskVerificationComponent,
         PdfManagementDialogComponent,
+        ReorderDialogComponent,
         TemplatesPageComponent,
         NewTemplateDialogComponent,
         TemplateEditorComponent,
