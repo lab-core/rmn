@@ -4,7 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { HttpEventType } from '@angular/common/http';
 import JSZip from 'jszip';
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFPage, PDFRef, PDFString } from 'pdf-lib';
+import {
+  PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFPage, PDFRawStream, PDFRef, PDFString, degrees,
+} from 'pdf-lib';
 
 import { PdfManagementDialogComponent } from './pdf-management-dialog.component';
 import { DocumentsService, PDFSource } from 'src/app/services/documents.service';
@@ -161,11 +163,41 @@ describe('PdfManagementDialogComponent', () => {
     expect(component.isPageStamp(stamp)).toBeTrue();
     expect(component.isMarker(stamp)).toBeFalse();
     expect(component.isPageStamp(marker(doc, 0))).toBeFalse();
-    // an editor that dropped the NM: the text still tells it
+    // an editor that dropped the NM: the text and the locked flags still tell it
     stamp.delete(PDFName.of('NM'));
     expect(component.isPageStamp(stamp)).toBeTrue();
     stamp.set(PDFName.of('Contents'), PDFString.of('Page 1 : 4/5'));
     expect(component.isPageStamp(stamp)).toBeFalse();
+
+    // a grader's own note that happens to read like the stamp stays a note
+    const note = doc.context.obj({ Type: 'Annot', Subtype: 'FreeText', Contents: PDFString.of('Page 3') });
+    expect(component.isPageStamp(note)).toBeFalse();
+    note.set(PDFName.of('F'), PDFNumber.of(4));  // printed, but neither read-only nor locked
+    expect(component.isPageStamp(note)).toBeFalse();
+  });
+
+  it('puts the page stamp in the bottom-right corner as the page is shown', async () => {
+    const doc = await PDFDocument.create();
+    const rects: number[][] = [];
+    const matrices: number[][] = [];
+    for (const angle of [0, 90, 180, 270]) {
+      const page = doc.addPage([600, 800]);
+      page.setRotation(degrees(angle));
+      await component.addPageStamp(doc, doc.getPageCount() - 1);
+      const annots = page.node.lookup(PDFName.of('Annots')) as PDFArray;
+      const stamp = doc.context.lookup(annots.get(0)) as PDFDict;
+      rects.push((stamp.lookup(PDFName.of('Rect')) as PDFArray).asArray().map((n) => Math.round((n as PDFNumber).asNumber())));
+      const appearance = doc.context.lookup((stamp.lookup(PDFName.of('AP')) as PDFDict).get(PDFName.of('N'))) as PDFRawStream;
+      matrices.push((appearance.dict.lookup(PDFName.of('Matrix')) as PDFArray).asArray().map((n) => (n as PDFNumber).asNumber()));
+    }
+    const [w, h] = [rects[0][2] - rects[0][0], rects[0][3] - rects[0][1]];  // as it reads
+
+    expect(rects[0]).toEqual([595 - w, 5, 595, 5 + h]);  // bottom right of the page itself
+    expect(rects[1]).toEqual([595 - h, 795 - w, 595, 795]);  // its top right, shown at the bottom right
+    expect(rects[2]).toEqual([5, 795 - h, 5 + w, 795]);  // its top left
+    expect(rects[3]).toEqual([5, 5, 5 + h, 5 + w]);  // its bottom left
+    // and the text turned back upright
+    expect(matrices).toEqual([[1, 0, 0, 1, 0, 0], [0, 1, -1, 0, 0, 0], [-1, 0, 0, -1, 0, 0], [0, -1, 1, 0, 0, 0]]);
   });
 
   it('sorts shuffled pages back by their marker, and only when it is safe', async () => {
@@ -182,9 +214,17 @@ describe('PdfManagementDialogComponent', () => {
     shuffled.setSubject('Q1.pdf');
     const order = component.markerOrder(shuffled, 1);
     expect(order).toEqual([1, 2, 0]);
-    const back = await PDFDocument.load(await component.reorderedPdf(shuffled, order));
+    // what the grader may have left at the level of the document stays
+    const form = shuffled.context.obj({ Fields: [] });
+    shuffled.catalog.set(PDFName.of('AcroForm'), form);
+    const size = (await shuffled.save()).length;
+    component.reorderPages(shuffled, order);
+    const bytes = await shuffled.save();
+    const back = await PDFDocument.load(bytes);
     expect(markerNumbers(back)).toEqual(['Page1', 'Page2', 'Page3']);
     expect(back.getSubject()).toBe('Q1.pdf');
+    expect(back.catalog.get(PDFName.of('AcroForm'))).toBeDefined();
+    expect(bytes.length).toBeLessThan(size * 1.1);  // no second page tree dragged along
     [0, 1, 2].forEach((p) => expect(component.checkAnnotationAndRemove(back, p, 1)).toBeTrue());
 
     // a page twice, a page without its marker, a page from elsewhere
@@ -782,17 +822,38 @@ describe('PdfManagementDialogComponent export and import', () => {
   it('puts the shuffled pages back in order and imports the whole zip at once', async () => {
     const { file } = await shuffledZip();
     const ask = spyOn(component, 'askReorder').and.resolveTo('import');
+    const read = spyOn(component, 'readWithPdfjs').and.callThrough();
     await component.uploadZipFile(file);
     const req = await waitForUpload();
 
     expect(ask).toHaveBeenCalledTimes(1);
+    // one pass: each pdf is read once, and nothing is said twice
+    expect(read).toHaveBeenCalledTimes(3);
     expect(downloads).toEqual([]);
+    expect(component.percentageDone).toBe(0);  // reset for the upload, after 100 % of the processing
     const split = await sentZip(req.request.body);
     expect(Object.keys(split.files).sort()).toEqual(Array.from({length: 8}, (_, i) => `Q2_${10 + i}.pdf`).sort());
     // the csv of the zip still gives its grades
     expect(JSON.parse((req.request.body as FormData).get('grades') as string)).toEqual({ 17: 4 });
     expect(notification.showError).not.toHaveBeenCalled();
     req.flush({ response: 'OK' });
+  });
+
+  // "Page12" starts with "Page1": comparing the prefix accepted a page that had
+  // moved, as soon as the merged document was ten pages long or more. A page
+  // without a marker keeps the pages from being put back in order, so the
+  // check of each page is the one that has to catch it.
+  it('refuses a pdf whose marker only shares a prefix with the page', async () => {
+    const ask = spyOn(component, 'askReorder');
+    const order = [11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0];  // page 12 lands first
+    const doc = await PDFDocument.load(await exportedPdf('Q2.pdf', 12, order));
+    doc.addPage([612, 792]);
+    await component.uploadZipFile(await zipFile({ 'Q2.pdf': await doc.save() }));
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(notification.showError).toHaveBeenCalledWith(
+      jasmine.stringContaining('pdf document Q2.pdf has been changed: page 1 is not at the right place'), 'Error');
+    expect(matchReplace()).toEqual([]);
   });
 
   it('still refuses a pdf whose pages cannot be put back in order', async () => {

@@ -8,7 +8,8 @@ import { DocumentsService, PDFSource } from 'src/app/services/documents.service'
 import { SERVER_URL } from 'src/app/utils';
 import { OfflineCopy } from 'src/app/services/offline-db';
 import {
-  PDFDocument, PDFArray, PDFDict, PDFFont, PDFHexString, PDFName, PDFNumber, PDFString, rgb, StandardFonts,
+  PDFDocument, PDFArray, PDFDict, PDFFont, PDFHexString, PDFName, PDFNumber, PDFPage, PDFRef, PDFString, rgb,
+  StandardFonts,
 } from 'pdf-lib';
 import { saveAs } from 'file-saver';
 import { csvLines, detectSeparator, splitCsvLine } from 'src/app/csv';
@@ -34,9 +35,12 @@ const PAGE_STAMP_CONTENTS = /^Page \d+$/;
 /** Size of the visible page number, in points. */
 const PAGE_STAMP_FONT_SIZE = 9;
 
+/** The Print flag of an annotation. */
+const PAGE_STAMP_PRINT = 4;
+
 /** Annotation flags of the visible page number: Print, ReadOnly and Locked, so
  *  that it is printed and a grader cannot move or delete it by mistake. */
-const PAGE_STAMP_FLAGS = 4 | 64 | 128;
+const PAGE_STAMP_FLAGS = PAGE_STAMP_PRINT | 64 | 128;
 
 /** Pages named in the warning about markers signed by someone else. */
 const RENAMED_MARKERS_LISTED = 5;
@@ -367,17 +371,20 @@ export class PdfManagementDialogComponent {
       C: colorArray, // RGB color for the icon (red)
       Open: false,
     });
-    const annotationRef = pdfDoc.context.register(textAnnotation);
+    this.appendAnnotation(pdfDoc.getPages()[pageNumber], pdfDoc.context.register(textAnnotation));
+  }
 
-    // Check for existing annotations and add new annotation
-    const page = pdfDoc.getPages()[pageNumber];
+  /// @brief Adds an annotation to the annotations of a page.
+  ///
+  /// @param page Page to annotate.
+  /// @param annotationRef Reference of the annotation, registered in the
+  ///   context of the page's document.
+  appendAnnotation(page: PDFPage, annotationRef: PDFRef): void {
     const existingAnnots = page.node.lookup(PDFName.of('Annots'));
     if (existingAnnots instanceof PDFArray) {
       existingAnnots.push(annotationRef);
     } else {
-      const annotsArray = PDFArray.withContext(pdfDoc.context);
-      annotsArray.push(annotationRef);
-      page.node.set(PDFName.of('Annots'), annotsArray);
+      page.node.set(PDFName.of('Annots'), page.doc.context.obj([annotationRef]));
     }
   }
 
@@ -417,13 +424,13 @@ export class PdfManagementDialogComponent {
       });
 
     const page = pdfDoc.getPages()[pageNumber];
-    const box = page.getCropBox();
-    const x = box.x + box.width - width - 5;
-    const y = box.y + 5;
+    const {rect, matrix} = this.pageStampPlace(page, width, height);
+    // the appearance is turned with the page, so that the text reads upright
+    appearance.dict.set(PDFName.of('Matrix'), pdfDoc.context.obj(matrix));
     const stamp = pdfDoc.context.obj({
       Type: 'Annot',
       Subtype: 'FreeText',
-      Rect: [x, y, x + width, y + height],
+      Rect: rect,
       Contents: PDFString.of(text),
       NM: PDFString.of(`${PAGE_STAMP_NAME}${markerNumber}`),
       T: PDFString.of(MARKER_AUTHOR),
@@ -433,19 +440,42 @@ export class PdfManagementDialogComponent {
       Border: [0, 0, 0],
       AP: { N: pdfDoc.context.register(appearance) },
     });
-    const stampRef = pdfDoc.context.register(stamp);
-    const existingAnnots = page.node.lookup(PDFName.of('Annots'));
-    if (existingAnnots instanceof PDFArray) {
-      existingAnnots.push(stampRef);
-    } else {
-      page.node.set(PDFName.of('Annots'), pdfDoc.context.obj([stampRef]));
+    this.appendAnnotation(page, pdfDoc.context.register(stamp));
+  }
+
+  /// @brief Where the page stamp goes: the bottom-right corner as the page is
+  /// shown, whatever its rotation.
+  ///
+  /// A page turned by /Rotate (a landscape scan, say) shows another corner of
+  /// its crop box at the bottom right, and would show the text sideways.
+  ///
+  /// @param page Page to stamp.
+  /// @param width Width of the stamp, as it reads.
+  /// @param height Height of the stamp, as it reads.
+  /// @return The rectangle of the annotation, in the page's own coordinates,
+  ///   and the matrix that turns its appearance back upright.
+  pageStampPlace(page: PDFPage, width: number, height: number): { rect: number[], matrix: number[] } {
+    const {x, y, width: w, height: h} = page.getCropBox();
+    const m = 5;  // margin to the edges
+    const angle = ((page.getRotation().angle % 360) + 360) % 360;
+    switch (angle) {
+      case 90:  // shown turned clockwise: its top-right corner ends at the bottom right
+        return { rect: [x + w - m - height, y + h - m - width, x + w - m, y + h - m], matrix: [0, 1, -1, 0, 0, 0] };
+      case 180:
+        return { rect: [x + m, y + h - m - height, x + m + width, y + h - m], matrix: [-1, 0, 0, -1, 0, 0] };
+      case 270:
+        return { rect: [x + m, y + m, x + m + height, y + m + width], matrix: [0, -1, 1, 0, 0, 0] };
+      default:
+        return { rect: [x + w - m - width, y + m, x + w - m, y + m + height], matrix: [1, 0, 0, 1, 0, 0] };
     }
   }
 
   /// @brief Whether an annotation is the visible page number of addPageStamp.
   ///
-  /// The `NM` says so. An editor that writes the file again may drop it, so a
-  /// FreeText annotation that reads exactly `Page <n>` counts as well.
+  /// The `NM` says so. An editor that writes the file again may drop it: the
+  /// text `Page <n>` then counts too, but only with the ReadOnly and Locked
+  /// flags of the stamp. A grader's own note that reads "Page 3" has neither,
+  /// and must not be removed from the copy.
   ///
   /// @param annot Annotation dictionary to read.
   /// @return True for a page stamp, which the import removes.
@@ -453,8 +483,13 @@ export class PdfManagementDialogComponent {
     if (annot?.get(PDFName.of('Subtype')) !== PDFName.of('FreeText')) {
       return false;
     }
-    return decodedText(annot.get(PDFName.of('NM')))?.startsWith(PAGE_STAMP_NAME)
-      || PAGE_STAMP_CONTENTS.test(decodedText(annot.get(PDFName.of('Contents'))) ?? '');
+    if (decodedText(annot.get(PDFName.of('NM')))?.startsWith(PAGE_STAMP_NAME)) {
+      return true;
+    }
+    const flags = annot.get(PDFName.of('F'));
+    const locked = PAGE_STAMP_FLAGS & ~PAGE_STAMP_PRINT;
+    return flags instanceof PDFNumber && (flags.asNumber() & locked) === locked
+      && PAGE_STAMP_CONTENTS.test(decodedText(annot.get(PDFName.of('Contents'))) ?? '');
   }
 
   /// @brief Author an annotation is signed with.
@@ -555,20 +590,22 @@ export class PdfManagementDialogComponent {
     return order as number[];
   }
 
-  /// @brief A copy of a document with its pages in another order.
+  /// @brief Puts the pages of a document in another order, in place.
   ///
-  /// The pages keep their annotations: the markers, so that the copy passes
-  /// the checks of the import, and whatever the grader wrote. So does the
-  /// subject, which the import compares with the name of the file.
+  /// The pages stay in their own document, so nothing but their order
+  /// changes: their annotations (the markers, whatever the grader wrote), the
+  /// subject the import compares with the name of the file, a form the grader
+  /// filled. A copy into a new document would lose what is not on the pages,
+  /// and drag the old page tree along through the annotations' /P.
   ///
   /// @param pdfDoc Document to reorder.
   /// @param order Index of the page to put at each place, from markerOrder.
-  /// @return The bytes of the reordered document.
-  async reorderedPdf(pdfDoc: PDFDocument, order: number[]): Promise<Uint8Array> {
-    const reordered = await PDFDocument.create();
-    (await reordered.copyPages(pdfDoc, order)).forEach((page) => reordered.addPage(page));
-    reordered.setSubject(pdfDoc.getSubject() ?? '');
-    return reordered.save();
+  reorderPages(pdfDoc: PDFDocument, order: number[]): void {
+    const pages = pdfDoc.getPages();
+    for (let k = pages.length - 1; k >= 0; k--) {
+      pdfDoc.removePage(k);
+    }
+    order.forEach((page) => pdfDoc.addPage(pages[page]));
   }
 
   /// @brief The pages of a shuffled document that are not at their place.
@@ -608,8 +645,8 @@ export class PdfManagementDialogComponent {
 
   /// @brief The zip sent back, with the shuffled documents reordered.
   ///
-  /// Every other file is kept as it is, so that the zip goes through every
-  /// check of the import again, as a whole.
+  /// Every other file is kept as it is: a zip of the shuffled documents alone
+  /// would be refused, with a batch missing and a csv naming the others.
   ///
   /// @param zipContent The zip as the user sent it.
   /// @param reordered Reordered bytes of each shuffled document, by its path.
@@ -786,9 +823,10 @@ export class PdfManagementDialogComponent {
     const mergedPDFDocs = {};
     const errorMessages = {};
     const errorCopies = {};
-    // the documents whose pages were shuffled, reordered by their markers,
-    // and what was moved in each, to show before reordering them
-    const reordered = new Map<string, Uint8Array>();
+    // every pdf of the zip once read and checked, with the order its pages
+    // belong in when a grader shuffled them, to ask about them all at once
+    const loaded: { pdfFile: string, pdfDoc: PDFDocument, questionIndex: string, pagesPerQuestion: number,
+      markerBase: number, order?: number[] }[] = [];
     const reorderDetails: ReorderDetail[] = [];
 
     this.percentageDone = 0;
@@ -858,6 +896,7 @@ export class PdfManagementDialogComponent {
           return;
         }
       }
+      // first pass: read and check every pdf, and find the shuffled ones
       i = 0;
       for (const index of keys) {
         const pdfFile = pdfFilesByIndex[index];
@@ -883,13 +922,6 @@ export class PdfManagementDialogComponent {
           const match = pdfFile.match(/Q\d+(?=(_\d+)?.pdf$)/);
           const questionIndex = match[0];
 
-          // initialize merged PDF doc if not already done
-          if (!mergedPDFDocs[questionIndex]) {
-            mergedPDFDocs[questionIndex] = await PDFDocument.create();
-            errorMessages[questionIndex] = [];
-          }
-
-          const errorMessagesDoc = [];
           const pdfSubject = pdfDoc.getSubject();
           const pdfName = pdfFile.split('/').length > 0 ? pdfFile.split('/').pop() : pdfFile;
           if (pdfSubject !== pdfName) {
@@ -907,19 +939,69 @@ export class PdfManagementDialogComponent {
             return;
           }
           const markerBase = this.markerBase(pdfDoc);
-          // pages a grader shuffled can be put back in order: every misplaced
-          // document is collected first, to offer them all in one zip
+          // pages a grader shuffled can be put back in order by their markers
           const order = this.markerOrder(pdfDoc, markerBase);
-          if (order !== null && order.some((page, place) => page !== place)) {
-            reordered.set(pdfFile, await this.reorderedPdf(pdfDoc, order));
+          const shuffled = order !== null && order.some((page, place) => page !== place);
+          if (shuffled) {
             const moved = this.misplacedPages(order, pagesPerQuestion, csvOrder[pdfName]);
             reorderDetails.push({
               label: `${pdfFile} : ${moved.length} page(s) déplacée(s) sur ${order.length}`,
               items: moved,
             });
-            i++;
-            continue;
           }
+          loaded.push({ pdfFile, pdfDoc, questionIndex, pagesPerQuestion, markerBase,
+            order: shuffled ? order : undefined });
+        } catch (pdfError) {
+          // going on without its pages would shift every later copy onto the
+          // pages of another student, so nothing is replaced. The usual cause
+          // is a pdf editor that re-saved the file and left stale objects in
+          // it: pdf-lib reads them, unlike most viewers.
+          console.error(`Error processing merged file: ${pdfFile}`, pdfError);
+          this.notificationService.showError(`Error processing merged file: ${pdfFile}. It was probably re-saved by a pdf editor: repair it (e.g. qpdf in.pdf out.pdf) or export it again. Nothing was replaced.`, 'Erreur');
+          this.processing = false;
+          return;
+        }
+        i++;
+        this.percentageDone = 50 + Math.round(25 * i / keys.length);
+      }
+
+      const shuffledDocs = loaded.filter((doc) => doc.order !== undefined);
+      if (shuffledDocs.length > 0) {
+        this.processing = false;
+        const choice = await this.askReorder(reorderDetails);
+        if (choice === 'cancel') {
+          this.notificationService.showInfo('Import annulé : rien n\'a été remplacé.', 'Information');
+          return;
+        }
+        shuffledDocs.forEach((doc) => this.reorderPages(doc.pdfDoc, doc.order));
+        if (choice === 'download') {
+          const reordered = new Map<string, Uint8Array>();
+          for (const doc of shuffledDocs) {
+            reordered.set(doc.pdfFile, await doc.pdfDoc.save());
+          }
+          const stem = file.name.replace(/\.zip$/i, '');
+          saveAs(await this.reorderedZip(zipContent, reordered), `${stem}_ordonne.zip`);
+          this.notificationService.showInfo(
+            `Les pages ont été remises dans l'ordre dans ${stem}_ordonne.zip. Vérifiez-le, puis téléversez-le.`,
+            'Information');
+          return;
+        }
+        // the import goes on with the pages in order: the checks below see
+        // them as if they had never moved
+        this.processing = true;
+      }
+
+      // second pass: check and remove the markers, and merge the pages
+      i = 0;
+      for (const { pdfFile, pdfDoc, questionIndex, pagesPerQuestion, markerBase } of loaded) {
+        try {
+          // initialize merged PDF doc if not already done
+          if (!mergedPDFDocs[questionIndex]) {
+            mergedPDFDocs[questionIndex] = await PDFDocument.create();
+            errorMessages[questionIndex] = [];
+          }
+
+          const errorMessagesDoc = [];
           const renamedMarkers: number[] = [];
           for (let j = 0; j < pdfDoc.getPageCount(); j++) {
             try {
@@ -948,8 +1030,6 @@ export class PdfManagementDialogComponent {
             this.notificationService.showWarning(`The marker of ${pdfFile} is no longer signed by ${MARKER_AUTHOR} on page ${pages}${more} (${renamedMarkers.length} of ${pdfDoc.getPageCount()}): a pdf editor wrote the file again. The pages were checked and the markers removed.`, 'Warning');
           }
 
-          const totalPageCount = pdfDoc.getPageCount();
-
           let k = 0;
           const pageCount = mergedPDFDocs[questionIndex].getPageCount();
           const copiedPages = await mergedPDFDocs[questionIndex].copyPages(pdfDoc, pdfDoc.getPageIndices());
@@ -961,37 +1041,13 @@ export class PdfManagementDialogComponent {
             mergedPDFDocs[questionIndex].addPage(page);
           });
         } catch (pdfError) {
-          // going on without its pages would shift every later copy onto the
-          // pages of another student, so nothing is replaced. The usual cause
-          // is a pdf editor that re-saved the file and left stale objects in
-          // it: pdf-lib reads them, unlike most viewers.
           console.error(`Error processing merged file: ${pdfFile}`, pdfError);
           this.notificationService.showError(`Error processing merged file: ${pdfFile}. It was probably re-saved by a pdf editor: repair it (e.g. qpdf in.pdf out.pdf) or export it again. Nothing was replaced.`, 'Erreur');
           this.processing = false;
           return;
         }
         i++;
-        this.percentageDone = 50 + Math.round(50 * i / keys.length);
-      }
-
-      if (reordered.size > 0) {
-        this.processing = false;
-        const choice = await this.askReorder(reorderDetails);
-        if (choice === 'cancel') {
-          this.notificationService.showInfo('Import annulé : rien n\'a été remplacé.', 'Information');
-          return;
-        }
-        const fixed = await this.reorderedZip(zipContent, reordered);
-        if (choice === 'download') {
-          const stem = file.name.replace(/\.zip$/i, '');
-          saveAs(fixed, `${stem}_ordonne.zip`);
-          this.notificationService.showInfo(
-            `Les pages ont été remises dans l'ordre dans ${stem}_ordonne.zip. Vérifiez-le, puis téléversez-le.`,
-            'Information');
-          return;
-        }
-        // the reordered zip goes through the whole import again, checks included
-        return this.uploadZipFile(new File([fixed], file.name, {type: 'application/zip'}));
+        this.percentageDone = 75 + Math.round(25 * i / loaded.length);
       }
 
       // processing each question index and replace the original documents

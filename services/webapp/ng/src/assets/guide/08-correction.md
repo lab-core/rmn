@@ -76,7 +76,7 @@ Examen.zip
     └── notes.csv
 ```
 
-Chaque copie porte son numéro (« Copie N ») sur sa première page, et chaque page son numéro dans le PDF (« Page N ») en bas à droite. rmn retire ces numéros au téléversement.
+Chaque copie porte son numéro (« Copie N ») sur sa première page, et chaque page son numéro dans le PDF (« Page N ») en bas à droite. rmn retire ces numéros au téléversement, sauf si un éditeur PDF a « aplati » les annotations (par exemple avec *Imprimer en PDF*) : ils font alors partie de la page et restent sur la copie.
 
 ### Corriger
 
