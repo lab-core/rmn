@@ -17,7 +17,7 @@ import { annotationsByPage, annotationsByPageWithPdfjs, readingDifference } from
 import JSZip from 'jszip';
 
 import { DocumentStatus } from '../../generated/rmn-contracts';
-import { ConfirmData, ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
+import { ConfirmData, ConfirmDetail, ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 
 /** The text addAnnotation stamps on every page of an export, number aside. */
 const MARKER_CONTENTS = /^Page(\d+) - NE PAS TOUCHER!$/;
@@ -571,18 +571,41 @@ export class PdfManagementDialogComponent {
     return reordered.save();
   }
 
+  /// @brief The pages of a shuffled document that are not at their place.
+  ///
+  /// Spelled out for the user, with the copy each page belongs to, so that
+  /// they can tell what the grader did before accepting the new order.
+  ///
+  /// @param order Index of the page that belongs at each place, from markerOrder.
+  /// @param pagesPerCopy Number of pages of each copy in the document.
+  /// @return One line per misplaced page, in the order they are in the file.
+  misplacedPages(order: number[], pagesPerCopy: number): string[] {
+    const places = new Array<number>(order.length);
+    order.forEach((page, place) => { places[page] = place; });
+    const lines: string[] = [];
+    places.forEach((place, page) => {
+      if (place !== page) {
+        const copy = Math.floor(place / pagesPerCopy) + 1;
+        lines.push(`La page ${page + 1} est la page ${place + 1} (copie ${copy}, `
+          + `page ${place % pagesPerCopy + 1}/${pagesPerCopy}).`);
+      }
+    });
+    return lines;
+  }
+
   /// @brief Asks whether to put the pages of some documents back in order.
   ///
-  /// @param pdfFiles Names of the documents whose pages were shuffled.
+  /// @param details Each shuffled document, with its misplaced pages to unfold.
   /// @return True when the user wants the reordered zip.
-  async confirmReorder(pdfFiles: string[]): Promise<boolean> {
+  async confirmReorder(details: ConfirmDetail[]): Promise<boolean> {
     const data: ConfirmData = {
       title: 'Pages dans le désordre',
-      message: `Les pages de ${pdfFiles.join(', ')} ne sont pas dans l'ordre. RMN peut les remettre dans `
+      message: `${details.length} PDF ont des pages qui ne sont pas dans l'ordre. RMN peut les remettre dans `
         + `l'ordre d'après leur numéro et vous proposer le zip pour vérification. Rien ne sera remplacé.`,
       confirm: 'Remettre dans l\'ordre',
+      details,
     };
-    const dialogRef = this.dialog.open(ConfirmDialogComponent, { width: '80%', maxWidth: '480px', data });
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, { width: '80%', maxWidth: '560px', data });
     return firstValueFrom(dialogRef.afterClosed()).then((result) => !!result);
   }
 
@@ -770,8 +793,10 @@ export class PdfManagementDialogComponent {
     const mergedPDFDocs = {};
     const errorMessages = {};
     const errorCopies = {};
-    // the documents whose pages were shuffled, reordered by their markers
+    // the documents whose pages were shuffled, reordered by their markers,
+    // and what was moved in each, to show before reordering them
     const reordered = new Map<string, Uint8Array>();
+    const reorderDetails: ConfirmDetail[] = [];
 
     this.percentageDone = 0;
     this.processing = true;
@@ -894,6 +919,11 @@ export class PdfManagementDialogComponent {
           const order = this.markerOrder(pdfDoc, markerBase);
           if (order !== null && order.some((page, place) => page !== place)) {
             reordered.set(pdfFile, await this.reorderedPdf(pdfDoc, order));
+            const moved = this.misplacedPages(order, pagesPerQuestion);
+            reorderDetails.push({
+              label: `${pdfFile} : ${moved.length} page(s) déplacée(s) sur ${order.length}`,
+              items: moved,
+            });
             i++;
             continue;
           }
@@ -952,7 +982,7 @@ export class PdfManagementDialogComponent {
       }
 
       if (reordered.size > 0) {
-        if (await this.confirmReorder([...reordered.keys()])) {
+        if (await this.confirmReorder(reorderDetails)) {
           await this.saveReorderedZip(zipContent, file.name, reordered);
         } else {
           this.notificationService.showError(

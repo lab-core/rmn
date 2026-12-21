@@ -200,6 +200,15 @@ describe('PdfManagementDialogComponent', () => {
     expect(component.markerOrder(shorter, 1)).toBeNull();
   });
 
+  it('spells out the misplaced pages with the copy they belong to', () => {
+    // three copies of two pages: the second copy's pages swapped, nothing else
+    expect(component.misplacedPages([0, 1, 3, 2, 4, 5], 2)).toEqual([
+      'La page 3 est la page 4 (copie 2, page 2/2).',
+      'La page 4 est la page 3 (copie 2, page 1/2).',
+    ]);
+    expect(component.misplacedPages([0, 1, 2], 1)).toEqual([]);
+  });
+
   it('sorts back the pages of a document numbered from 0', async () => {
     const doc = await PDFDocument.create();
     doc.addPage();
@@ -695,7 +704,10 @@ describe('PdfManagementDialogComponent export and import', () => {
     const confirm = spyOn(component, 'confirmReorder').and.resolveTo(false);
     await component.uploadZipFile(await zipFile({ 'Q2.pdf': await exportedPdf('Q2.pdf', 2, [1, 0]) }));
 
-    expect(confirm).toHaveBeenCalledWith(['Q2.pdf']);
+    expect(confirm).toHaveBeenCalledWith([{
+      label: 'Q2.pdf : 2 page(s) déplacée(s) sur 2',
+      items: ['La page 1 est la page 2 (copie 1, page 2/2).', 'La page 2 est la page 1 (copie 1, page 1/2).'],
+    }]);
     expect(notification.showError).toHaveBeenCalledWith(
       jasmine.stringContaining('pdf document Q2.pdf has been changed. Nothing was replaced.'), 'Error');
     expect(downloads).toEqual([]);
@@ -720,7 +732,14 @@ describe('PdfManagementDialogComponent export and import', () => {
     }));
     await waitUntil(() => downloads.length > 0);
 
-    expect(confirm).toHaveBeenCalledWith(['Q2/Q2.pdf', 'Q2/Q2_1.pdf']);
+    expect(confirm.calls.mostRecent().args[0].map((d) => d.label)).toEqual([
+      'Q2/Q2.pdf : 2 page(s) déplacée(s) sur 12',
+      'Q2/Q2_1.pdf : 2 page(s) déplacée(s) sur 2',
+    ]);
+    expect(confirm.calls.mostRecent().args[0][0].items).toEqual([
+      'La page 1 est la page 12 (copie 6, page 2/2).',
+      'La page 12 est la page 1 (copie 1, page 1/2).',
+    ]);
     expect(downloads).toEqual(['back_ordonne.zip']);
     expect(matchReplace()).toEqual([]);
     expect(component.processing).toBeFalse();

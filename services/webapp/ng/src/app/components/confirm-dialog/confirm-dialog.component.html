@@ -4,6 +4,20 @@
 </h2>
 <mat-dialog-content>
   <p>{{data.message}}</p>
+  @if (data.details?.length) {
+    <div class="details">
+      @for (detail of data.details; track detail.label) {
+        <details>
+          <summary>{{detail.label}}</summary>
+          <ul>
+            @for (item of detail.items; track $index) {
+              <li>{{item}}</li>
+            }
+          </ul>
+        </details>
+      }
+    </div>
+  }
 </mat-dialog-content>
 <mat-dialog-actions align="end">
   <button mat-stroked-button class="cancel" (click)="dialogRef.close(false)">Annuler</button>
