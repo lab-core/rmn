@@ -80,7 +80,9 @@ kind: CronJob
 metadata:
   name: health-sentinel
 spec:
-  schedule: "*/15 * * * *"
+  # Staggered with the other CronJobs (see "CronJob minutes" in the README):
+  # pods started in the same second race in the node's iptables.
+  schedule: "8-59/15 * * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3

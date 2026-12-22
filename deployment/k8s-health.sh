@@ -326,9 +326,18 @@ fi
 if [ -n "$host" ]; then
   if command -v curl >/dev/null; then
     probe() { # url expected-regex label
-      local code
-      code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -L "$1" 2>/dev/null || echo "000")"
-      if [[ "$code" =~ $2 ]]; then fine "http $3 -> $code"; else crit "http $3 ($1) returned $code"; fi
+      local code err out
+      # curl already prints 000 through -w when it cannot connect, so do not
+      # append another one on failure; keep its error message instead.
+      out="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -L "$1" 2>&1)" || true
+      code="${out: -3}"
+      err="$(head -n 1 <<<"${out%???}")"
+      [[ "$code" =~ ^[0-9]{3}$ ]] || code="000"
+      if [[ "$code" =~ $2 ]]; then
+        fine "http $3 -> $code"
+      else
+        crit "http $3 ($1) returned $code${err:+ ($err)}"
+      fi
     }
     probe "https://$host/" '^(200|30[0-9])$' "webapp"
     probe "https://$host/api/" '^200$' "server api"
