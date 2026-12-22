@@ -16,7 +16,7 @@ pillow==13.0.0
 psutil==7.2.2
 pymongo==4.20.2
 PyMuPDF==2.2
-pypdf==7.1.1
+pypdf==7.2.0
 python-socketio==5.18.1
 redis==8.2.0
 # python-socketio's client opens with HTTP long-polling through requests; without
