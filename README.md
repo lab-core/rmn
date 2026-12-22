@@ -237,7 +237,7 @@ kubectl delete pods <modified deployment pod>
 #### New images are pulled automatically
 The services run `rmni/<service>:main`. When CI publishes a new image under
 that tag, the `image-update` CronJob (`deployment/image-update.yml`, every 5
-minutes) rolls out `server`, `socketio` and `webapp`, and posts it to the
+minutes, at :02, :07, ...) rolls out `server`, `socketio` and `webapp`, and posts it to the
 sentinel's Slack channel. It compares the digest the tag points at on Docker
 Hub with the running pods' image, and records the digest it rolled out for in
 the pod template annotation `rmn/image-digest`, so each image is rolled out
@@ -319,6 +319,28 @@ so they stop showing up for 24 h:
 ```
 kubectl get jobs -o name | grep health-sentinel | while read -r j; do kubectl delete "$j"; done
 ```
+
+#### `FailedCreatePodSandBox` and HTTP probes returning 000
+The node's iptables (1.8.4, nf_tables backend) fails when several pods start in
+the same second (`iptables -t nat -S --wait: exit status -1` in the event), and
+the bridge CNI plugin then leaks that pod's NAT rule and chain. Leaked rules
+slow down every later call, so the failures snowball: a sandbox lost at each
+CronJob burst, and now and then a pod with no working network (the sentinel's
+HTTP probes all `000` while the site is up).
+
+CronJob minutes: so that no two pods start together, each CronJob runs on
+minutes of its own: `image-update` at :02, :07, ... (every 5 min),
+`idle-sweep` at :04, :14, ... (every 10), `health-sentinel` at :08, :23,
+:38, :53. The other namespaces' CronJobs use :00, :15, :20, :30 and :45; keep
+new CronJobs off all of these.
+
+To remove leaked rules, on the minikube host (dry run first; it keeps a backup
+in the node and does nothing while a pod is starting):
+```
+deployment/cni-nat-prune.sh            # counts only
+deployment/cni-nat-prune.sh --apply
+```
+Run it daily from the host's crontab as a safety net (see the script's header).
 
 #### Storage
 The server and the executors read and write the same tree (`STORAGE=/mnt/storage`
