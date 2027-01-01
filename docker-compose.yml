@@ -1,7 +1,7 @@
 
 services:
   redis:
-    image: redis:8.10-alpine
+    image: redis:8.12-alpine
     restart: always
     # require a password from every client (secrets come from the gitignored
     # .env). Written to a config file at start: on the command line the
