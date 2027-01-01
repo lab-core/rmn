@@ -2,7 +2,7 @@
 # TensorFlow is not one of them: the digit model runs through LiteRT
 # (python/process_copy/classifier.py). Training and export need
 # requirements-train.txt.
-ai-edge-litert==2.4.1
+ai-edge-litert==2.5.0
 colorama==0.4.6
 fpdf==1.7.2
 img2pdf==0.6.3
@@ -10,15 +10,15 @@ imutils==0.5.4
 matplotlib==3.11.2
 numpy==2.5.5
 opencv-python-headless==5.1.0.95
-pandas==3.1.1
-pdf2image==1.17.0
+pandas==3.1.2
+pdf2image==1.17.1
 pillow==13.0.0
 psutil==7.2.2
-pymongo==4.20.2
-PyMuPDF==2.2
-pypdf==7.1.1
-python-socketio==5.18.1
-redis==8.2.0
+pymongo==4.20.3
+PyMuPDF==2.3
+pypdf==7.4.1
+python-socketio==5.20.0
+redis==8.2.1
 # python-socketio's client opens with HTTP long-polling through requests; without
 # it every executor dies at start-up ("namespaces failed to connect")
 requests==2.34.2
